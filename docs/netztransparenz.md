@@ -49,7 +49,9 @@ from oeds.base_crawler import load_config
 from oeds.crawler.netztransparenz import NetztransparenzCrawler
 
 crawler = NetztransparenzCrawler("netztransparenz", load_config("config.yml"))
-crawler.crawl_temporal(datetime(2025, 1, 1, tzinfo=UTC), datetime(2025, 2, 1, tzinfo=UTC))
+crawler.crawl_temporal(
+    datetime(2025, 1, 1, tzinfo=UTC), datetime(2025, 2, 1, tzinfo=UTC)
+)
 ```
 
 ## Tables
