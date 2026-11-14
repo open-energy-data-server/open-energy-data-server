@@ -14,7 +14,7 @@ geopy
 jao-py
 json5
 lxml
-netztransparenz
+netztransparenz>=0.3.0
 numpy>=2.3
 openpyxl
 open-mastr @ git+https://github.com/OpenEnergyPlatform/open-MaStR.git@c192a8f008f8869081b09e99db53c534e3b408f5

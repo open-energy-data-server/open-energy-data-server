@@ -102,6 +102,12 @@ def localize(*columns: str) -> Callable[[pd.DataFrame], pd.DataFrame]:
     return prepare
 
 
+def _is_expired_token(error: Exception) -> bool:
+    """HTTP 401/403 from the API: the client credential is rejected or expired."""
+    response = getattr(error, "response", None)
+    return response is not None and response.status_code in (401, 403)
+
+
 def yes_no(*columns: str) -> Callable[[pd.DataFrame], pd.DataFrame]:
     """Stores "Ja"/"Nein" as boolean."""
 
@@ -136,8 +142,9 @@ def market_premium(df: pd.DataFrame) -> pd.DataFrame:
     # "1/2025": the month in German time
     month = pd.to_datetime(df.pop("Monat"), format="%m/%Y")
     df.insert(0, "von", month.dt.tz_localize("Europe/Berlin").dt.tz_convert("UTC"))
-    flags = [c for c in df.columns if c.startswith("Negative Preise")]
-    return yes_no(*flags)(df)
+    # the "Negative Stunden (6H)" … columns are counts of hours, not Ja/Nein
+    # flags: they are stored as the API sends them
+    return df
 
 
 @dataclass(frozen=True)
@@ -504,6 +511,9 @@ class NetztransparenzCrawler(ContinuousCrawler):
                     query += " WHERE " + " OR ".join(f"{v} IS NOT NULL" for v in values)
                 return conn.execute(sql.text(query)).scalar() or default
         except Exception:
+            # the resume would restart at first_data and re-download everything:
+            # a failing query must not look like an empty table
+            log.exception(f"could not read the latest time of {tablename}")
             return default
 
     def create_hypertable_if_not_exists(self) -> None:
@@ -583,9 +593,15 @@ class NetztransparenzCrawler(ContinuousCrawler):
                 continue
             try:
                 self.crawl_endpoint(endpoint, begin, end)
-            except Exception:
+            except Exception as e:
                 log.exception(f"Crawling {endpoint.table} failed")
                 failed.append(endpoint.table)
+                # the token is fetched in __init__ only: in a multi hour first
+                # crawl the API may expire it, which must not poison all the
+                # tables that come after this one
+                if _is_expired_token(e):
+                    log.warning("netztransparenz rejected the token - logging in again")
+                    self.initialize_token()
         self.create_hypertable_if_not_exists()
         if failed:
             raise RuntimeError(f"netztransparenz tables failed: {failed}")

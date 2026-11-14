@@ -2,6 +2,7 @@
 #
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
+import inspect
 from datetime import UTC, datetime
 
 import pandas as pd
@@ -352,11 +353,12 @@ def test_prepare_converts_flags_and_times():
     assert list(negative["Negativ"]) == [True, False]
 
     premium = endpoint("marktpraemie").prepare(
-        pd.DataFrame({"Monat": ["1/2025"], "Negative Preise (1H)": ["Ja"]})
+        pd.DataFrame({"Monat": ["1/2025"], "Negative Stunden (1H)": ["12"]})
     )
     # the month in German time
     assert premium["von"].iloc[0] == pd.Timestamp("2024-12-31 23:00", tz="UTC")
-    assert premium["Negative Preise (1H)"].iloc[0]
+    # the negative hours are counts of hours: stored unchanged, not as boolean
+    assert premium["Negative Stunden (1H)"].iloc[0] == "12"
 
     light = endpoint("traffic_light").prepare(
         pd.DataFrame(
@@ -440,3 +442,69 @@ def test_begin_downloads_a_stored_range_again():
         datetime(2000, 1, 1, tzinfo=UTC), datetime(2011, 5, 1, tzinfo=UTC)
     )
     assert ranges == [datetime(2011, 3, 31, 22, tzinfo=UTC)]
+
+
+def test_endpoints_match_the_installed_package():
+    """Every endpoint has to exist on the client the crawler runs against.
+
+    Without this test an update of the netztransparenz package that renames a
+    method only drops the tables of that method at runtime, with a warning in
+    the log and no failing build.
+    """
+    from importlib.metadata import version
+
+    from netztransparenz import NetztransparenzClient
+
+    for entry in ENDPOINTS:
+        method = getattr(NetztransparenzClient, entry.method, None)
+        assert method is not None, (
+            f"{entry.table}: netztransparenz {version('netztransparenz')} has "
+            f"no method {entry.method}"
+        )
+        parameters = inspect.signature(method).parameters
+        if any(p.kind is p.VAR_KEYWORD for p in parameters.values()):
+            continue
+        for name, _ in entry.kwargs:
+            assert name in parameters, f"{entry.table}: {entry.method} has no {name}"
+
+
+def test_expired_token_renews_the_client(monkeypatch):
+    """A rejected token must not poison the tables crawled after it."""
+    crawler = make_crawler(ipnt_client_id="id", ipnt_client_secret="secret")
+    gone = _http_error(401)
+    logins = []
+    monkeypatch.setattr(crawler, "initialize_token", lambda: logins.append(True))
+    crawler.client = object()  # the token failure path only needs a client
+    monkeypatch.setattr(crawler, "supports", lambda entry: True)
+
+    def crawl_endpoint(entry, begin, end):
+        if entry.table == "hochrechnung_solar":
+            raise gone
+
+    monkeypatch.setattr(crawler, "crawl_endpoint", crawl_endpoint)
+    crawler.forecast_solar = lambda: None
+    crawler.forecast_wind = lambda: None
+    crawler.create_hypertable_if_not_exists = lambda: None
+    with pytest.raises(RuntimeError, match="hochrechnung_solar"):
+        crawler.crawl_temporal()
+    assert logins == [True]
+
+
+def test_other_failures_do_not_relogin(monkeypatch):
+    crawler = make_crawler(ipnt_client_id="id", ipnt_client_secret="secret")
+    logins = []
+    monkeypatch.setattr(crawler, "initialize_token", lambda: logins.append(True))
+    crawler.client = object()
+    monkeypatch.setattr(crawler, "supports", lambda entry: True)
+
+    def crawl_endpoint(entry, begin, end):
+        if entry.table == "hochrechnung_solar":
+            raise RuntimeError("boom")
+
+    monkeypatch.setattr(crawler, "crawl_endpoint", crawl_endpoint)
+    crawler.forecast_solar = lambda: None
+    crawler.forecast_wind = lambda: None
+    crawler.create_hypertable_if_not_exists = lambda: None
+    with pytest.raises(RuntimeError, match="hochrechnung_solar"):
+        crawler.crawl_temporal()
+    assert logins == []

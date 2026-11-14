@@ -90,7 +90,7 @@ All in 15 min resolution.
 |---|---|---|---|
 | `spotmarktpreise` | `Spotmarktpreise` | 2020-12-31 23:00 | ct/kWh, hourly, 15 min since 2025-09-30 22:00 |
 | `id_aep` | `IdAep` | 2020-06-30 22:00 | index of the imbalance price, EUR/MWh, 15 min |
-| `marktpraemie` | `marktpraemie` | 2012-01 | monthly market values and premiums in ct/kWh; `von` is the begin of the month in German time; `negative_preise_*` as boolean |
+| `marktpraemie` | `marktpraemie` | 2012-01 | monthly market values and premiums in ct/kWh; `von` is the begin of the month in German time; `negative_stunden_*` are counts of hours as sent by the API |
 | `negative_preise` | `NegativePreise` | 2015-12-31 23:00 | hourly; `stunde1` … `stunde6` as sent by the API (1, or NULL for "N.A.") for the rules of 1 to 6 hours |
 | `negative_preise_15m` | `NegativePreise/15` | 2025-09-30 22:00 | 15 min; `negativ` as boolean |
 | `anspruch_verguetung_eeg_<logic>` | `anspruchverguetungeeg/<logic>` | see below | `anspruchverguetung`: entitlement to remuneration under the EEG rule, boolean |
