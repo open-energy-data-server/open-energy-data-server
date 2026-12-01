@@ -15,7 +15,7 @@ def test_key_is_removed_from_message_and_traceback(caplog):
     try:
         raise RuntimeError(f"599 Server Error for url: {URL}")
     except RuntimeError as e:
-        log.error("error downloading: %s", e, exc_info=True)
+        log.exception("error downloading: %s", e)
     text = caplog.text
     assert "abc-123" not in text
     assert "securityToken=REDACTED&periodStart=202406010000" in text
