@@ -9,6 +9,7 @@ import pandas as pd
 import pytest
 import requests
 from entsoe import EntsoePandasClient
+from entsoe.exceptions import NoMatchingDataError
 from oeds.crawler.entsoe_crawler import (
     EntsoeClient,
     EntsoeCrawler,
@@ -203,3 +204,48 @@ def test_rejected_token_is_not_retried(monkeypatch, status):
     with pytest.raises(requests.HTTPError):
         crawler.query_with_retries(proc, "DE_LU", start=1, end=2)
     assert len(calls) == 1
+
+
+def test_find_gaps_reports_single_missing_steps_at_the_series_resolution(tmp_path):
+    crawler = make_crawler(tmp_path)
+    crawler.workers = 1
+
+    def series(country, start, end, freq, missing):
+        index = pd.date_range(start, end, freq=freq, tz="UTC", name="index")
+        index = index.drop(pd.Timestamp(missing, tz="UTC"))
+        return pd.DataFrame({"value": 1.0, "country": country}, index=index)
+
+    load = series("DE_LU", "2024-12-31", "2025-01-02", "15min", "2024-12-31 23:00")
+    prices = series("FR", "2024-12-30", "2025-01-01", "h", "2024-12-30 23:00")
+    # prices moved from 60 to 15 min on 2025-10-01 (local time)
+    switch = pd.concat(
+        [
+            series("NL", "2025-09-15", "2025-09-30 21:00", "h", "2025-09-30 20:00"),
+            series("NL", "2025-09-30 22:00", "2025-10-02", "15min", "2025-10-01 05:00"),
+        ]
+    )
+    for data in (load, prices, switch):
+        data.to_sql("query_load", crawler.engine, if_exists="append")
+
+    ts = lambda s: pd.Timestamp(s, tz="UTC")  # noqa: E731
+    assert crawler.find_gaps("query_load", min_gap_days=0) == [
+        ("DE_LU", ts("2024-12-31 23:00"), ts("2024-12-31 23:15")),
+        ("FR", ts("2024-12-30 23:00"), ts("2024-12-31 00:00")),
+        ("NL", ts("2025-09-30 20:00"), ts("2025-09-30 21:00")),
+        ("NL", ts("2025-10-01 05:00"), ts("2025-10-01 05:15")),
+    ]
+    assert crawler.find_gaps("query_load") == []
+
+    requested = []
+
+    def query_load(country, start, end):
+        requested.append((country, start, end))
+        raise NoMatchingDataError
+
+    # entsoe-py rounds requests to whole hours, so the 15 min gaps are widened
+    crawler.fill_gaps(["DE_LU", "NL"], query_load, min_gap_days=0)
+    assert sorted(requested) == [
+        ("DE_LU", ts("2024-12-31 23:00"), ts("2025-01-01 00:00")),
+        ("NL", ts("2025-09-30 20:00"), ts("2025-09-30 21:00")),
+        ("NL", ts("2025-10-01 05:00"), ts("2025-10-01 06:00")),
+    ]
