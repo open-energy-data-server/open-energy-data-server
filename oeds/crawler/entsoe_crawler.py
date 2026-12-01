@@ -171,6 +171,9 @@ class EntsoeCrawler(ContinuousCrawler):
     # so every run fetches the last days again (replacing them, see write_chunk).
     REVISION_WINDOW = timedelta(days=7)
     REQUIRED_CONFIG = ("entsoe_api_key",)
+    # a run of equal steps longer than this (one day of 15 min values) is a resolution,
+    # not a gap; find_gaps takes the resolution from this many runs on each side
+    GAP_WINDOW = 96
 
     def __init__(self, schema_name, config):
         super().__init__(schema_name, config)
@@ -569,61 +572,129 @@ class EntsoeCrawler(ContinuousCrawler):
 
     def find_gaps(self, tablename, min_gap_days=1):
         """
-        Finds ranges of days without any row between the first and the last day of each country.
+        Finds missing time steps between the first and the last row of each country.
+
+        Consecutive equal steps between the timestamps of a country form a run.
+        A run of at most GAP_WINDOW steps which are larger than the smallest step among
+        the GAP_WINDOW runs before and among those after it is a gap. So a single missing
+        value is found, while a change of the resolution (e.g. 60 to 15 min) is not:
+        the longer run has the old resolution on one side.
+        Only the few rows where the step changes leave the window over the whole table.
+
+        All series of a country are taken together. In a table with series of different
+        resolutions per country (query_per_plant: hourly and 15 min units) a time where
+        only the finer series is missing looks like a gap, so it is not meant for such tables.
+
+        Parameters
+        ----------
+        tablename : str
+        min_gap_days : float
+            only report gaps where at least this many days are missing in one piece
+            (default: 1, 0 reports every missing step)
 
         Returns
         -------
         gaps : list[tuple[str, pd.Timestamp, pd.Timestamp]]
-            country, first missing day and the day after the last missing day (UTC)
+            country, first missing timestamp and the next existing timestamp after the
+            last missing one (UTC). A range of several gaps in a row includes the single
+            values between them.
         """
         if self.engine.dialect.name == "sqlite":
-            day = 'date("index")'
+            ts = "CAST(strftime('%s', \"index\") AS INTEGER)"
+
+            def sec(x):
+                return x
+
         else:
-            day = "(\"index\" AT TIME ZONE 'UTC')::date"
-        with self.engine.connect() as conn:
-            days = pd.read_sql_query(
-                text(f'SELECT DISTINCT country, {day} AS day FROM "{tablename}"'), conn
+            ts = '"index"'
+
+            def sec(x):
+                return f"EXTRACT(EPOCH FROM {x})"
+
+        k = self.GAP_WINDOW
+        # b keeps the first and last row of a country and each row after which the
+        # step changes: the next run starts at its successor and ends at the next such row
+        query = f"""
+            WITH t AS (SELECT DISTINCT country, {ts} AS ts FROM "{tablename}"),
+            w AS (
+                SELECT country, ts, LAG(ts) OVER o AS prev, LEAD(ts) OVER o AS next
+                FROM t WINDOW o AS (PARTITION BY country ORDER BY ts)
+            ),
+            b AS (
+                SELECT country, ts, next FROM w
+                WHERE prev IS NULL OR next IS NULL OR ts - prev <> next - ts
+            ),
+            runs AS (
+                SELECT country, next AS first_ts, next - ts AS step,
+                    LEAD(ts) OVER (PARTITION BY country ORDER BY ts) AS last_ts
+                FROM b
+            ),
+            r AS (
+                SELECT country, step, first_ts, last_ts,
+                    MIN(step) OVER (PARTITION BY country ORDER BY first_ts
+                        ROWS BETWEEN {k} PRECEDING AND 1 PRECEDING) AS res_before,
+                    MIN(step) OVER (PARTITION BY country ORDER BY first_ts
+                        ROWS BETWEEN 1 FOLLOWING AND {k} FOLLOWING) AS res_after
+                FROM runs WHERE first_ts IS NOT NULL
             )
-        days["day"] = pd.to_datetime(days["day"])
+            SELECT country, {sec("first_ts")} AS first_ts, {sec("last_ts")} AS last_ts,
+                {sec("step")} AS step, {sec("COALESCE(res_before, res_after)")} AS res
+            FROM r
+            WHERE last_ts - first_ts < {k} * step
+                AND step > COALESCE(res_before, res_after)
+                AND step > COALESCE(res_after, res_before)
+            ORDER BY country, first_ts
+        """
+        with self.engine.connect() as conn:
+            rows = pd.read_sql_query(text(query), conn)
+        # postgres returns the epoch as numeric (Decimal)
+        rows = rows.astype({c: float for c in ["first_ts", "last_ts", "step", "res"]})
         gaps = []
-        for country, group in days.groupby("country"):
-            d = group["day"].sort_values()
-            missing = d.diff() > timedelta(days=min_gap_days)
-            for after, before in zip(d.shift()[missing], d[missing]):
-                gaps.append(
-                    (
-                        country,
-                        to_utc(after + timedelta(days=1)),
-                        to_utc(before),
-                    )
-                )
+        for country, first, last, step, res in rows.itertuples(index=False):
+            if step - res >= timedelta(days=min_gap_days).total_seconds():
+                start = pd.Timestamp(first - step + res, unit="s", tz="UTC")
+                gaps.append((country, start, pd.Timestamp(last, unit="s", tz="UTC")))
         return gaps
 
-    def fill_gaps(self, countries, proc, chunk_freq="YS"):
+    def fill_gaps(self, countries, proc, chunk_freq="YS", min_gap_days=1):
         """
         Downloads the gaps (see find_gaps) of the countries again.
-        Gaps which the source has no data for stay open and are reported in the log.
+        Gaps which the source has no data for stay open and are reported in the log,
+        so they are requested again on the next call. The default only takes gaps of
+        whole days; min_gap_days=0 also takes single missing steps, meant for a one-time
+        repair rather than for every run.
         Does not change the crawl state.
+
+        Ranges are widened to whole hours, since entsoe-py rounds start and end to the
+        hour and a shorter request returns nothing. write_chunk replaces the whole range.
 
         Returns
         -------
-        gaps : list[tuple[str, pd.Timestamp, pd.Timestamp]]
-            the gaps which were tried
+        ranges : list[tuple[str, pd.Timestamp, pd.Timestamp]]
+            the widened ranges which were requested
         """
         tablename = proc.__name__
-        gaps = [g for g in self.find_gaps(tablename) if g[0] in countries]
-        log.info(f"{tablename}: filling {len(gaps)} gaps")
+        ranges = []
+        for country, first, after in self.find_gaps(tablename, min_gap_days):
+            if country not in countries:
+                continue
+            start, end = first.floor("h"), after.ceil("h")
+            if ranges and ranges[-1][0] == country and start <= ranges[-1][2]:
+                ranges[-1] = (country, ranges[-1][1], max(end, ranges[-1][2]))
+            else:
+                ranges.append((country, start, end))
+        log.info(f"{tablename}: filling {len(ranges)} gaps")
         with ThreadPoolExecutor(max_workers=self.workers) as executor:
             futures = [
                 executor.submit(self.fetch_and_write_entsoe_df_to_db, c, proc, s, e)
-                for c, start, end in gaps
+                for c, start, end in ranges
                 for s, e in time_chunks(start, end, chunk_freq)
             ]
             for future in tqdm(
                 as_completed(futures), total=len(futures), desc=tablename
             ):
                 future.result()
-        return gaps
+        return ranges
 
     def pull_crossborders(self, begin=None, end=None, allZones=True, countries=None):
         """
