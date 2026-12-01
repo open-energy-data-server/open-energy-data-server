@@ -39,6 +39,7 @@ from requests.exceptions import HTTPError
 from sqlalchemy import inspect, text
 from tqdm import tqdm
 
+from oeds import log_redaction
 from oeds.base_crawler import DEFAULT_CONFIG_LOCATION, ContinuousCrawler, load_config
 
 log = logging.getLogger("entsoe")
@@ -924,6 +925,7 @@ class EntsoeCrawler(ContinuousCrawler):
 
 if __name__ == "__main__":
     logging.basicConfig()
+    log_redaction.install()
     log.info("ENTSOE")
     """
     First register at ENTSO-E transparency portal by clicking login or this link:

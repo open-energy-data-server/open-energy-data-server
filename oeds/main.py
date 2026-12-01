@@ -7,6 +7,7 @@ import logging
 import os
 from pathlib import Path
 
+from oeds import log_redaction
 from oeds.base_crawler import (
     BaseCrawler,
     ContinuousCrawler,
@@ -54,6 +55,7 @@ def cli(args=None):
     parsed_args = parser.parse_args(args)
 
     logging.basicConfig(level=parsed_args.loglevel)
+    log_redaction.install()
     from oeds.crawler import crawlers
 
     if parsed_args.crawler_list:
