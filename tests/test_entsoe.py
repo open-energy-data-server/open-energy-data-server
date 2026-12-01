@@ -144,3 +144,45 @@ def test_failed_request_does_not_expose_api_key(monkeypatch, send, error):
         client.query_load("DE_LU", start=start, end=start + pd.Timedelta(hours=1))
     assert "secret-key-123" not in str(raised.value)
     assert "securityToken" in str(raised.value)
+
+
+def plant_series(mrid, name, resolution, start, quantities):
+    points = "".join(
+        f"<Point><position>{i}</position><quantity>{q}</quantity></Point>"
+        for i, q in enumerate(quantities, 1)
+    )
+    end = start + pd.Timedelta(hours=1)
+    return f"""<TimeSeries><mRID>{mrid}</mRID>
+<quantity_Measure_Unit.name>MAW</quantity_Measure_Unit.name><curveType>A01</curveType>
+<MktPSRType><psrType>B02</psrType><PowerSystemResources>
+<mRID codingScheme="A01">EIC{mrid}</mRID><name>{name}</name>
+</PowerSystemResources></MktPSRType>
+<Period><timeInterval><start>{start:%Y-%m-%dT%H:%MZ}</start><end>{end:%Y-%m-%dT%H:%MZ}</end></timeInterval>
+<resolution>{resolution}</resolution>{points}</Period></TimeSeries>"""
+
+
+def test_hourly_plants_get_no_zero_rows_next_to_15_min_plants(tmp_path, monkeypatch):
+    def response(self, params, start, end):
+        xml = (
+            "<GL_MarketDocument>"
+            + plant_series(1, "Quarter Unit", "PT15M", start, [10, 20, 30, 40])
+            + plant_series(2, "Hourly Unit", "PT60M", start, [581])
+            + "</GL_MarketDocument>"
+        )
+        return type("R", (), {"text": xml})()
+
+    monkeypatch.setattr(EntsoeClient, "_base_request", response)
+    crawler = make_crawler(tmp_path)
+    crawler.client = EntsoeClient(api_key="test")
+    crawler.workers = 1
+    crawler.download_entsoe_plant_data(
+        ["DE_AMPRION"],
+        pd.Timestamp("2024-06-01", tz="UTC"),
+        pd.Timestamp("2024-06-03", tz="UTC"),
+    )
+
+    data = pd.read_sql("select * from query_per_plant", crawler.engine)
+    hourly = data[data["name"] == "Hourly Unit"]
+    assert hourly["value"].tolist() == [581.0, 581.0]
+    assert len(data[data["name"] == "Quarter Unit"]) == 8
+    assert set(data.columns) == {"index", "name", "type", "value", "country"}
