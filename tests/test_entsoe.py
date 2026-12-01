@@ -6,6 +6,8 @@ import threading
 from datetime import timedelta
 
 import pandas as pd
+import pytest
+import requests
 from entsoe import EntsoePandasClient
 from oeds.crawler.entsoe_crawler import (
     EntsoeClient,
@@ -115,3 +117,30 @@ def test_crawl_ranges_start_before_the_crawl_state_but_state_never_moves_back(tm
     assert crawler.REVISION_WINDOW >= timedelta(days=2)
     ranges, _ = crawler.crawl_ranges("query_load", ["NL"], revision=timedelta(0))
     assert ranges["NL"][0] == until
+
+
+def http_599(self, request, **kwargs):
+    response = requests.Response()
+    response.status_code = 599
+    response.url = request.url
+    response.request = request
+    return response
+
+
+def connection_refused(self, request, **kwargs):
+    raise requests.ConnectionError(f"Max retries exceeded with url: {request.url}")
+
+
+@pytest.mark.parametrize(
+    ("send", "error"),
+    [(http_599, requests.HTTPError), (connection_refused, requests.ConnectionError)],
+)
+def test_failed_request_does_not_expose_api_key(monkeypatch, send, error):
+    # the crawler logs request errors, so they must not carry the securityToken
+    monkeypatch.setattr(requests.Session, "send", send)
+    client = EntsoePandasClient(api_key="secret-key-123", retry_count=1, retry_delay=0)
+    start = pd.Timestamp("2024-06-01", tz="Europe/Berlin")
+    with pytest.raises(error) as raised:
+        client.query_load("DE_LU", start=start, end=start + pd.Timedelta(hours=1))
+    assert "secret-key-123" not in str(raised.value)
+    assert "securityToken" in str(raised.value)

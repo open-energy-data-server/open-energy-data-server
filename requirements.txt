@@ -7,7 +7,7 @@ cdsapi
 cfgrib
 cloudscraper
 eccodes
-entsoe-py
+entsoe-py>=1.0.0
 geoalchemy2
 geopandas
 geopy
