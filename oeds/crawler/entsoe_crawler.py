@@ -783,7 +783,9 @@ class EntsoeCrawler(ContinuousCrawler):
                 value_name="value",
                 ignore_index=False,
             )
-            return pp
+            # units with different resolutions (e.g. hourly and 15 min) share one index,
+            # so the timestamps a unit does not report are NaN and must not become 0
+            return pp.dropna(subset=["value"])
 
         # entsoe-py requests per plant data day by day, so use small chunks for parallelism
         self.download_entsoe(countries, query_per_plant, begin, end, chunk_freq="MS")
