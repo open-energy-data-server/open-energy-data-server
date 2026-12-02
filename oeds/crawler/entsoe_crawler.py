@@ -809,38 +809,37 @@ class EntsoeCrawler(ContinuousCrawler):
         except Exception as e:
             log.error(f"could not create plant_names: {e}")
 
-    def countries_with_plant_data(
-        self,
-        countries=all_countries,
-        st=pd.Timestamp("20180101", tz="Europe/Berlin"),
-    ):
+    def countries_with_plant_data(self, countries=all_countries):
         """
-        checks for all countries if the have available data at st or in the last week.
-        Checking a recent date as well finds areas which did not exist at st (e.g. DE_LU since 2018-10).
-        Returns list of countries with existing generation data per plant at given timestamp
+        Returns the countries which have generation per plant data at one of the probe dates.
+        Probes the last week and every year from DEFAULT_START on, so an area whose plant data
+        ended before the last week is still crawled.
 
         Parameters
         ----------
-        client : entsoe.EntsoePandasClient
         countries : list[str], default all_countries
 
         Returns
         -------
         plant_countries : list[str]
-            list of country_codes with existing data for generation per plant
+            list of country_codes with existing generation data per plant
 
         """
+        now = pd.Timestamp.now(tz="Europe/Berlin").normalize()
+        probes = [now - timedelta(days=7)] + [
+            pd.Timestamp(f"{year}-06-01", tz="Europe/Berlin")
+            for year in range(DEFAULT_START.year, now.year)
+        ]
         plant_countries = []
         log.info("****** find countries with plant_data *******")
-        recent = pd.Timestamp.now(tz="Europe/Berlin").normalize() - timedelta(days=7)
         for country in countries:
-            for date in (st, recent):
+            for date in probes:
                 try:
                     _ = self.client.query_generation_per_plant(
                         country, start=date, end=date + timedelta(days=1)
                     )
                     plant_countries.append(country)
-                    log.info(f"found data for {country}")
+                    log.info(f"found data for {country} at {date.date()}")
                     break
                 except Exception:
                     continue
