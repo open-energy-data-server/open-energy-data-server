@@ -264,3 +264,19 @@ def test_generation_gaps_are_stored_as_null_not_zero(tmp_path, monkeypatch):
     assert data["fossil_hard_coal"].tolist() == [100.0, 110.0, 120.0]
     assert data["hydro_pumped_storage"].iloc[0] == 30.0
     assert data["hydro_pumped_storage"].iloc[1:].isna().all()
+
+
+def test_net_generation_of_consumption_only_type_is_negative_consumption():
+    # a type that reports only consumption (e.g. charging) is not a gap:
+    # entsoe-py's nett gives minus the consumption, and so does net_generation
+    index = pd.date_range("2024-06-01", periods=2, freq="h", tz="UTC")
+    data = pd.DataFrame(
+        {
+            ("Hydro Pumped Storage", "Actual Consumption"): [20.0, 30.0],
+            ("Fossil Hard coal", "Actual Aggregated"): [100.0, 110.0],
+        },
+        index=index,
+    )
+    data.columns = pd.MultiIndex.from_tuples(data.columns)
+    net = net_generation(data)
+    assert net["Hydro Pumped Storage"].tolist() == [-20.0, -30.0]
