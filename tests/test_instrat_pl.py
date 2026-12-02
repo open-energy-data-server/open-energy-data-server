@@ -6,6 +6,7 @@ import json
 from datetime import UTC, date, datetime
 
 import pandas as pd
+import pytest
 from oeds.base_crawler import empty_config
 from oeds.crawler import instrat_pl
 
@@ -100,25 +101,21 @@ def test_pln_eur_rates_look_back_over_non_trading_days(monkeypatch):
             "PSCMI1 PLN per t": 100.0,
         }
     ]
-    monkeypatch.setattr(
-        instrat_pl.requests,
-        "get",
-        lambda url, **k: Response(json.dumps(coal if "pscmi_1" in url else [])),
-    )
-    fx = pd.DataFrame(
-        {("Close", "PLNEUR=X"): [0.25]}, index=pd.DatetimeIndex(["2023-12-29"])
-    )
-    starts = []
+    # the ECB quotes PLN per EUR: 4.0 PLN is 0.25 EUR
+    ecb_csv = "TIME_PERIOD,OBS_VALUE\n2023-12-29,4.0\n"
+    requested = []
 
-    def download(ticker, start, end, progress):
-        starts.append(start)
-        return fx
+    def get(url, **k):
+        if url == instrat_pl.ECB_PLN_EUR_URL:
+            requested.append(k["params"]["startPeriod"])
+            return Response(ecb_csv)
+        return Response(json.dumps(coal if "pscmi_1" in url else []))
 
-    monkeypatch.setattr(instrat_pl.yf, "download", download)
+    monkeypatch.setattr(instrat_pl.requests, "get", get)
     crawler.crawl_from_to(
         datetime(2024, 1, 1, tzinfo=UTC), datetime(2024, 1, 2, tzinfo=UTC)
     )
-    assert starts[0] < pd.Timestamp("2023-12-29")
+    assert requested and requested[0] < "2023-12-29"
     with crawler.engine.connect() as conn:
         result = pd.read_sql("SELECT * FROM coal_price", conn)
     assert result["steam_coal_eur_per_gj"].iloc[0] == 2.5
@@ -150,3 +147,29 @@ def test_no_request_before_the_source_begins_or_for_stored_days(monkeypatch):
         datetime(2016, 1, 6, tzinfo=UTC), datetime(2016, 1, 6, tzinfo=UTC)
     )
     assert requested == {}
+
+
+ECB_PLN_CSV = """TIME_PERIOD,OBS_VALUE
+2023-12-29,4.3395
+2024-01-02,4.3708
+"""
+
+
+def test_pln_prices_are_converted_with_the_ecb_rate(monkeypatch):
+    crawler = _crawler()
+    gas_rows = [{"date": "2024-01-02T00:00:00Z", "price": 150.13}]
+
+    def get(url, **k):
+        if url == instrat_pl.ECB_PLN_EUR_URL:
+            assert k["params"]["format"] == "csvdata"
+            return Response(ECB_PLN_CSV)
+        return Response(json.dumps(gas_rows if "gas_price" in url else []))
+
+    monkeypatch.setattr(instrat_pl.requests, "get", get)
+    crawler.crawl_from_to(
+        datetime(2024, 1, 2, tzinfo=UTC), datetime(2024, 1, 3, tzinfo=UTC)
+    )
+    with crawler.engine.connect() as conn:
+        gas = pd.read_sql("SELECT * FROM gas_price", conn)
+    # 150.13 PLN/MWh at 4.3708 PLN per EUR
+    assert gas["price_eur_per_mwh"].tolist() == [pytest.approx(150.13 / 4.3708)]
