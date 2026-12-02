@@ -2,11 +2,12 @@
 #
 # SPDX-License-Identifier: AGPL-3.0-or-later
 #
-# Downloads the Marktstammdatenregister snapshot again. The daily run skips
-# it once it exists. Started monthly by oeds-refresh@.timer.
+# Downloads again the snapshots whose source changes over time, as the daily
+# run skips a snapshot once it exists. Which ones is set by --crawler-list
+# below only. Started monthly by oeds-refresh@.timer.
 
 [Unit]
-Description=OEDS MaStR snapshot refresh (%i)
+Description=OEDS snapshot refresh (%i)
 Wants=network-online.target
 After=network-online.target
 
@@ -14,8 +15,8 @@ After=network-online.target
 Type=oneshot
 User=%i
 WorkingDirectory=/home/%i/open-energy-data-server
-# waits for a running oeds-crawl@.service, so both never touch mastr at once
-ExecStart=/usr/bin/flock /home/%i/open-energy-data-server/.oeds.lock /home/%i/open-energy-data-server/.venv/bin/oeds --config /home/%i/open-energy-data-server/config.yml --crawler-list mastr --recreate
+# waits for a running oeds-crawl@.service, so both never write the same tables at once
+ExecStart=/usr/bin/flock /home/%i/open-energy-data-server/.oeds.lock /home/%i/open-energy-data-server/.venv/bin/oeds --config /home/%i/open-energy-data-server/config.yml --crawler-list mastr ladesaeulenregister fernwaerme_preisuebersicht --recreate
 TimeoutStartSec=infinity
 Nice=10
 NoNewPrivileges=true

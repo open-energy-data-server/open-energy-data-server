@@ -52,8 +52,15 @@ For more information, check out `oeds -h`.
 
 ## Scheduled crawling
 
-`deploy/systemd` contains units for a daily run of all crawlers (02:00) and a monthly MaStR refresh.
-They are templates: the instance name is the user who owns the repository in `~/open-energy-data-server`,
+`deploy/systemd` contains units for a daily run of all crawlers (02:00) and a monthly snapshot refresh.
+The daily run updates time series from their latest entry, but skips a snapshot source once its table
+exists. `oeds-refresh@.service` therefore downloads the snapshots whose source changes over time again
+with `--recreate`; its `--crawler-list` is the one place that says which. A crawler belongs there only if
+its source changes and a refresh can run unattended. Most replace the stored table only after a complete
+download, so a failed refresh keeps the old data; MaStR is the exception, it empties its tables before it
+writes the new export. Both units share a lock file and never run at the same time.
+
+The units are templates: the instance name is the user who owns the repository in `~/open-energy-data-server`,
 with its `.venv` and `config.yml`. As that user:
 
 ```bash
