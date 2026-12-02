@@ -78,6 +78,8 @@ Follow the [instructions](https://cds.climate.copernicus.eu/api-how-to) of coper
 The crawler downloads **ERA5** (`reanalysis-era5-single-levels`): `ghi`, 100 m `wind_speed`,
 `temp_air`, `precipitation`. See [docs/ecmwf.md](docs/ecmwf.md).
 
+Columns with the same name in different tables (wind heights, radiation units, the OPEC WTI price) are listed in [docs/units.md](docs/units.md).
+
 ## Using the Netztransparenz crawler
 
 The crawler `netztransparenz` needs an API client of the [netztransparenz.de API portal](https://api-portal.netztransparenz.de/),
