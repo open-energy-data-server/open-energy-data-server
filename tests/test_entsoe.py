@@ -9,6 +9,7 @@ import pandas as pd
 import pytest
 import requests
 from entsoe import EntsoePandasClient
+from entsoe.exceptions import NoMatchingDataError
 from oeds.crawler.entsoe_crawler import (
     EntsoeClient,
     EntsoeCrawler,
@@ -203,3 +204,15 @@ def test_rejected_token_is_not_retried(monkeypatch, status):
     with pytest.raises(requests.HTTPError):
         crawler.query_with_retries(proc, "DE_LU", start=1, end=2)
     assert len(calls) == 1
+
+
+def test_area_with_plant_data_only_in_an_older_year_is_crawled(tmp_path):
+    class Client:
+        def query_generation_per_plant(self, country, start, end):
+            if country == "DE_50HZ" and start.year == 2024:
+                return pd.DataFrame()
+            raise NoMatchingDataError("no data")
+
+    crawler = make_crawler(tmp_path)
+    crawler.client = Client()
+    assert crawler.countries_with_plant_data(["DE_50HZ", "FR"]) == ["DE_50HZ"]
