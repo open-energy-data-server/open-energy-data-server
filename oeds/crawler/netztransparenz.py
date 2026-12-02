@@ -108,6 +108,12 @@ def _is_expired_token(error: Exception) -> bool:
     return response is not None and response.status_code in (401, 403)
 
 
+def _is_not_found(error: Exception) -> bool:
+    """HTTP 404: the API does not serve this path."""
+    response = getattr(error, "response", None)
+    return response is not None and response.status_code == 404
+
+
 def yes_no(*columns: str) -> Callable[[pd.DataFrame], pd.DataFrame]:
     """Stores "Ja"/"Nein" as boolean."""
 
@@ -165,6 +171,9 @@ class Endpoint:
     # measures can be published after their begin, so the last days are fetched again
     revision: timedelta = timedelta(0)
     prepare: Callable[[pd.DataFrame], pd.DataFrame] | None = None
+    # the API answers every range with HTTP 404: skip the table with a warning,
+    # the stored rows stay; any other endpoint answering 404 still fails the run
+    retired: bool = False
 
 
 def nrv_saldo(table, datatype, product, first_data, **kwargs) -> Endpoint:
@@ -219,12 +228,14 @@ ENDPOINTS = [
         "negative_preise",
         utc(2015, 12, 31, 23),
         prepare=negative_prices,
+        retired=True,
     ),
     Endpoint(
         "negative_preise_15m",
         "negative_preise_15m",
         utc(2025, 9, 30, 22),
         prepare=lambda df: yes_no("Negativ")(negative_prices(df)),
+        retired=True,
     ),
     *[
         Endpoint(
@@ -594,6 +605,12 @@ class NetztransparenzCrawler(ContinuousCrawler):
             try:
                 self.crawl_endpoint(endpoint, begin, end)
             except Exception as e:
+                if endpoint.retired and _is_not_found(e):
+                    log.warning(
+                        f"skipping {endpoint.table}: the API answers {endpoint.method} "
+                        f"with HTTP 404 ({e})"
+                    )
+                    continue
                 log.exception(f"Crawling {endpoint.table} failed")
                 failed.append(endpoint.table)
                 # the token is fetched in __init__ only: in a multi hour first
