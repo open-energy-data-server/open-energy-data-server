@@ -15,7 +15,8 @@ schema ``ecmwf``, so that they never mix:
 Columns written to the grid and NUTS tables
 -------------------------------------------
 - ``ghi``: surface solar radiation downwards of the past hour (J/m²)
-- ``wind_zonal``, ``wind_meridional``, ``wind_speed``: wind (m/s)
+- ``wind_zonal``, ``wind_meridional``, ``wind_speed``: wind (m/s), at 100 m in ``era5``
+  and at 10 m in ``era5_land`` (see docs/units.md)
 - ``temp_air``: 2 m temperature (K)
 - ``precipitation``: total precipitation of the past hour (m)
 """

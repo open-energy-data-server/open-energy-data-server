@@ -81,6 +81,7 @@ def crawl_opec_data():
     df.rename(columns={"val": "usd_per_barrel"}, inplace=True)
     # fill missing index values in opec_price which are missing in yahoo finance data
     df["usd_eur"] = usdeur["Close"]["USDEUR=X"].reindex(df.index).bfill().ffill()
+    # CL=F is the WTI front month, not the Brent or the OPEC basket price
     df["yahoo_usd_per_barrel"] = (
         yahoo_crude_oil["Close"]["CL=F"].reindex(df.index).bfill().ffill()
     )
