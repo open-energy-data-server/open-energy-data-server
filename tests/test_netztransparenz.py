@@ -31,7 +31,9 @@ def utc_frame(start, periods, tz="UTC"):
     )
 
 
-@pytest.mark.parametrize("value", ["", None, "YOUR_IPNT_CLIENT_ID", "your_secret"])
+@pytest.mark.parametrize(
+    "value", ["", "   ", "\n", None, "YOUR_IPNT_CLIENT_ID", "your_secret"]
+)
 def test_placeholder_credentials_are_missing(value):
     assert is_missing_credential(value)
     assert not is_missing_credential("cm_app_ntp_id_123")
