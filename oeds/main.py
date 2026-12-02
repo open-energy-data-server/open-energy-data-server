@@ -12,7 +12,9 @@ from oeds.base_crawler import (
     ContinuousCrawler,
     DownloadOnceCrawler,
     empty_config,
+    is_missing_credential,
     load_config,
+    missing_config,
 )
 
 log = logging.getLogger("OEDS")
@@ -80,12 +82,28 @@ def cli(args=None):
         config["db_uri"] = os.getenv("OEDS_DB_URI")
 
     failed = []
+    skipped = []
     for crawler_name in selected_crawlers:
         log.info("Starting crawler: %s", crawler_name)
         try:
             crawler_class = crawlers[crawler_name]
         except KeyError:
             raise ValueError(f"crawler {crawler_name} does not exist")
+
+        for key in crawler_class.REQUIRED_CONFIG:
+            if is_missing_credential(config.get(key)) and os.getenv(key.upper()):
+                config[key] = os.getenv(key.upper())
+        # checked before any request is sent; an unconfigured source is only an
+        # error if the crawler was selected explicitly
+        missing = missing_config(crawler_class, config)
+        if missing:
+            log.warning(
+                "skipping crawler %s: missing %s",
+                crawler_name,
+                ", ".join(f"config key {k} (or env {k.upper()})" for k in missing),
+            )
+            (failed if parsed_args.crawler_list else skipped).append(crawler_name)
+            continue
 
         # one failing crawler must not abort the others
         try:
@@ -95,6 +113,12 @@ def cli(args=None):
             log.exception("crawler %s failed", crawler_name)
             failed.append(crawler_name)
 
+    if skipped:
+        log.warning(
+            "%d crawler(s) skipped for missing credentials: %s",
+            len(skipped),
+            ", ".join(skipped),
+        )
     if failed:
         log.error("%d crawler(s) failed: %s", len(failed), ", ".join(failed))
         return 1
