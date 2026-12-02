@@ -102,6 +102,9 @@ EEG `1hour` 2020-08-31 22:00, `2hour` 2025-12-31 23:00, `3hour` 2023-12-31 23:00
 `1hour` 2015-12-31 23:00, `15minutes` 2025-09-30 22:00. The hourly logics are hourly, the others
 15 min. The API documents `NegativePreise` and `anspruchverguetung*` with the same sentence
 ("states if an entitlement to remuneration … is granted"); `anspruchverguetung*` is the newer one.
+The API now answers every `NegativePreise` request with HTTP 404, so the crawler skips
+`negative_preise` and `negative_preise_15m` with a warning and keeps the stored rows; the
+`anspruchverguetung_*` tables carry the same information.
 
 The yearly market premium (`Jahresmarktpraemie`, four values per year) is not crawled.
 
