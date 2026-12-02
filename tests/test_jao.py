@@ -154,3 +154,27 @@ def test_auction_with_failed_bid_request_is_retried_next_run():
     crawler.crawl_single_horizon(client, *args)
     assert client.bid_requests == ["CH-DE-M-BASE-190301-01"]
     assert crawler.get_known_auctions("Monthly") == {"CH-DE-M-BASE-190301-01"}
+
+
+def test_new_api_field_is_added_as_column_and_batch_is_stored():
+    crawler = make_crawler()
+    old = pd.DataFrame({"id": ["a"], "date": pd.to_datetime(["2026-01-01"], utc=True)})
+    with crawler.engine.begin() as conn:
+        crawler.write_frame(old, "auctions", conn)
+    # the API added a field to the auction response
+    new = pd.DataFrame(
+        {
+            "id": ["b"],
+            "date": pd.to_datetime(["2026-02-01"], utc=True),
+            "extendedProvisionalAuctionresult": ["2026-02-01T10:00:00Z"],
+        }
+    )
+    with crawler.engine.begin() as conn:
+        crawler.write_frame(new, "auctions", conn)
+    with crawler.engine.connect() as conn:
+        result = pd.read_sql(
+            'SELECT id, "extendedProvisionalAuctionresult" FROM auctions ORDER BY id',
+            conn,
+        )
+    assert result["id"].tolist() == ["a", "b"]
+    assert result["extendedProvisionalAuctionresult"].isna().tolist() == [True, False]
