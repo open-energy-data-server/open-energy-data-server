@@ -19,7 +19,7 @@ from datetime import UTC, datetime, timedelta
 import pandas as pd
 import requests
 from jao import JaoAPIClient
-from sqlalchemy import MetaData, text
+from sqlalchemy import MetaData, inspect, text
 from sqlalchemy.exc import OperationalError
 
 from oeds.base_crawler import (
@@ -97,6 +97,17 @@ BID_NUMERIC_COLUMNS = [
 def to_utc(series: pd.Series) -> pd.Series:
     """Parses timestamps and returns them as timezone aware UTC."""
     return pd.to_datetime(series, utc=True, format="ISO8601").dt.tz_convert("UTC")
+
+
+def sql_type(series: pd.Series) -> str:
+    """The postgres column type for a new column, matching what to_sql would create."""
+    if pd.api.types.is_bool_dtype(series):
+        return "BOOLEAN"
+    if pd.api.types.is_datetime64_any_dtype(series):
+        return "TIMESTAMPTZ"
+    if pd.api.types.is_numeric_dtype(series):
+        return "DOUBLE PRECISION"
+    return "TEXT"
 
 
 def convert_numeric_columns(df: pd.DataFrame, columns: list[str]) -> pd.DataFrame:
@@ -281,8 +292,30 @@ class JaoCrawler(ContinuousCrawler):
             # table does not exist yet
             return set()
 
+    def add_missing_columns(self, df: pd.DataFrame, table_name: str, connection):
+        """Adds the columns of df which the table does not have yet.
+
+        JAO adds fields to its responses without notice, and to_sql rejects the
+        whole batch on an unknown column. Rows written before the column existed
+        keep NULL in it.
+        """
+        inspector = inspect(connection)
+        if not inspector.has_table(table_name):
+            return
+        existing = {c["name"] for c in inspector.get_columns(table_name)}
+        for column in df.columns:
+            if column in existing:
+                continue
+            log.info(f"adding column {column} to {table_name}")
+            connection.execute(
+                text(
+                    f'ALTER TABLE "{table_name}" ADD COLUMN "{column}" {sql_type(df[column])}'
+                )
+            )
+
     def write_frame(self, df: pd.DataFrame, table_name: str, connection=None):
         df = ensure_utc(df)
+        self.add_missing_columns(df, table_name, connection)
         df.to_sql(
             table_name,
             connection,
