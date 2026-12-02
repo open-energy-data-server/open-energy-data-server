@@ -15,10 +15,10 @@ ipnt_client_secret: "ntp_..."
 ```
 
 Without credentials the crawler logs an error and skips. It uses the Python package
-[netztransparenz](https://github.com/ma-lor/NetztransparenzClient). Versions up to 0.2.4 lack the
-remuneration, per-minute NRV and mFRR endpoints and uses an old path for the online
-extrapolation (HTTP 404). The crawler skips these tables with a warning until a newer version
-is installed ([PR #5](https://github.com/ma-lor/NetztransparenzClient/pull/5)).
+[netztransparenz](https://github.com/ma-lor/NetztransparenzClient), version 0.3.0 or newer:
+older versions lack the remuneration, per-minute NRV and mFRR endpoints and use an old path for
+the online extrapolation. If an installed client lacks a method, the crawler skips that table
+with a warning.
 
 ## Times and resume
 
@@ -103,8 +103,9 @@ EEG `1hour` 2020-08-31 22:00, `2hour` 2025-12-31 23:00, `3hour` 2023-12-31 23:00
 15 min. The API documents `NegativePreise` and `anspruchverguetung*` with the same sentence
 ("states if an entitlement to remuneration … is granted"); `anspruchverguetung*` is the newer one.
 The API now answers every `NegativePreise` request with HTTP 404, so the crawler skips
-`negative_preise` and `negative_preise_15m` with a warning and keeps the stored rows; the
-`anspruchverguetung_*` tables carry the same information.
+`negative_preise` and `negative_preise_15m` with a warning and keeps the stored rows. The
+`anspruchverguetung_*` tables are the closest current series: they state per rule whether the
+remuneration is granted, which is roughly the opposite of a negative-price flag.
 
 The yearly market premium (`Jahresmarktpraemie`, four values per year) is not crawled.
 
