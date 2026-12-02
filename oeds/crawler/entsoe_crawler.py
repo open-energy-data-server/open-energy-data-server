@@ -27,7 +27,6 @@ import threading
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timedelta
-from inspect import signature
 
 import pandas as pd
 import requests
@@ -152,12 +151,28 @@ def sanitize_series(seriesname):
     return st
 
 
-def query_kwargs(proc) -> dict:
-    """Generation is condensed into one nett value per production type
-    (aggregated minus consumption, e.g. for pumped storage) by entsoe-py."""
-    if "nett" in signature(proc).parameters:
-        return {"nett": True}
-    return {}
+def net_generation(data: pd.DataFrame) -> pd.DataFrame:
+    """
+    Condenses the aggregated generation and the consumption of each production type
+    into one value, like entsoe-py's nett=True does.
+
+    Unlike entsoe-py, a timestamp without aggregated generation stays NaN instead of
+    becoming 0 or minus the consumption: a gap in the source must not be stored as a value.
+    A consumption missing next to a reported generation counts as 0.
+    """
+    if not isinstance(data.columns, pd.MultiIndex):
+        return data
+    nett = {}
+    for production_type in data.columns.get_level_values(0).unique():
+        columns = data[production_type]
+        if "Actual Aggregated" not in columns:
+            nett[production_type] = pd.Series(float("nan"), index=data.index)
+            continue
+        generation = columns["Actual Aggregated"]
+        if "Actual Consumption" in columns:
+            generation = generation - columns["Actual Consumption"].fillna(0)
+        nett[production_type] = generation
+    return pd.DataFrame(nett, index=data.index)
 
 
 class EntsoeCrawler(ContinuousCrawler):
@@ -453,17 +468,17 @@ class EntsoeCrawler(ContinuousCrawler):
         """
         try:
             data = pd.DataFrame(
-                self.query_with_retries(
-                    proc, country, start=start, end=end, **query_kwargs(proc)
-                )
+                self.query_with_retries(proc, country, start=start, end=end)
             )
 
             # entsoe-py includes the end timestamp, which is the start of the next chunk
             data = data[(data.index >= start) & (data.index < end)]
 
+            if proc.__name__ == "query_generation":
+                data = net_generation(data)
+
             # replace spaces and invalid chars in column names
             data.columns = [sanitize_series(x).lower() for x in data.columns]
-            data = data.fillna(0)
 
             # add country column
             data["country"] = country
