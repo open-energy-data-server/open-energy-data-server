@@ -58,6 +58,9 @@ def crawl_opec_data():
         scraper = cloudscraper.create_scraper()
         resp = scraper.get(DOWNLOAD_URL, headers=headers, timeout=REQUEST_TIMEOUT)
 
+        if resp.status_code == 403:
+            # cloudflare blocks the address, waiting does not lift the block
+            break
         if resp.status_code > 200:
             retries += 1
             log.info("Error downloading data, retrying (%i/%i)", retries, max_retries)
@@ -68,7 +71,10 @@ def crawl_opec_data():
             break
 
     if not resp or resp.status_code > 200:
-        raise Exception("Could not download data")
+        status = resp.status_code if resp is not None else "no response"
+        raise RuntimeError(
+            f"Could not download OPEC data (HTTP {status}), the stored table is kept"
+        )
     df = pd.read_xml(StringIO(resp.text), parse_dates=["data"]).set_index("data")
 
     start = df.index[0].strftime("%Y-%m-%d")
