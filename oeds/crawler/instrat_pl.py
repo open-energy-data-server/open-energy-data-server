@@ -16,7 +16,6 @@ from datetime import datetime, timedelta
 
 import pandas as pd
 import requests
-import yfinance as yf
 from sqlalchemy import inspect, text
 
 from oeds.base_crawler import (
@@ -49,6 +48,8 @@ COAL_HEAT_URL = "https://energy-api.instrat.pl/api/coal/pscmi_2"
 GAS_URL = "https://energy-api.instrat.pl/api/prices/gas_price_rdn_daily"
 TEMPORAL_START = datetime(2012, 1, 3)
 REQUEST_TIMEOUT = 60
+# ECB reference rate PLN per EUR, published on each business day
+ECB_PLN_EUR_URL = "https://data-api.ecb.europa.eu/service/data/EXR/D.PLN.EUR.SP00.A"
 
 
 class InstratPlCrawler(ContinuousCrawler):
@@ -136,15 +137,28 @@ class InstratPlCrawler(ContinuousCrawler):
             return df, start
 
         def pln_eur_rates(index):
-            # a single non-trading day returns nothing: look back a week and
+            # a single non-trading day has no rate: look back a week and
             # carry the last known rate forward
             start = index[0].normalize() - timedelta(days=7)
             stop = index[-1].normalize() + timedelta(days=1)
-            raw = yf.download("PLNEUR=X", start=start, end=stop, progress=False)
-            rates = raw["Close"]["PLNEUR=X"].dropna() if not raw.empty else None
-            if rates is None or rates.empty:
+            response = requests.get(
+                ECB_PLN_EUR_URL,
+                params={
+                    "startPeriod": start.date().isoformat(),
+                    "endPeriod": (stop - timedelta(days=1)).date().isoformat(),
+                    "format": "csvdata",
+                },
+                timeout=REQUEST_TIMEOUT,
+            )
+            response.raise_for_status()
+            raw = pd.read_csv(io.StringIO(response.text))
+            if raw.empty:
                 raise ValueError(f"no PLN/EUR rates available for {start} - {stop}")
-            rates.index = rates.index.tz_localize(None)
+            # the ECB quotes PLN per EUR, the crawler needs EUR per PLN
+            rates = pd.Series(
+                1 / raw["OBS_VALUE"].to_numpy(),
+                index=pd.to_datetime(raw["TIME_PERIOD"]),
+            )
             return rates.reindex(pd.date_range(start, stop - timedelta(days=1))).ffill()
 
         tables = {}
