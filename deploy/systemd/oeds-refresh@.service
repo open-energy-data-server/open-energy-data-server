@@ -16,7 +16,7 @@ Type=oneshot
 User=%i
 WorkingDirectory=/home/%i/open-energy-data-server
 # waits for a running oeds-crawl@.service, so both never write the same tables at once
-ExecStart=/usr/bin/flock /home/%i/open-energy-data-server/.oeds.lock /home/%i/open-energy-data-server/.venv/bin/oeds --config /home/%i/open-energy-data-server/config.yml --crawler-list mastr ladesaeulenregister fernwaerme_preisuebersicht --recreate
+ExecStart=/usr/bin/flock /home/%i/open-energy-data-server/.oeds.lock /home/%i/open-energy-data-server/.venv/bin/oeds --config /home/%i/open-energy-data-server/config.yml --crawler-list mastr ladesaeulenregister fernwaerme_preisuebersicht eurostat --recreate
 TimeoutStartSec=infinity
 Nice=10
 NoNewPrivileges=true
