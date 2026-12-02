@@ -835,13 +835,20 @@ class EntsoeCrawler(ContinuousCrawler):
         for country in countries:
             for date in probes:
                 try:
-                    _ = self.client.query_generation_per_plant(
-                        country, start=date, end=date + timedelta(days=1)
+                    _ = self.query_with_retries(
+                        self.client.query_generation_per_plant,
+                        country,
+                        start=date,
+                        end=date + timedelta(days=1),
                     )
                     plant_countries.append(country)
                     log.info(f"found data for {country} at {date.date()}")
                     break
-                except Exception:
+                except (NoMatchingDataError, InvalidBusinessParameterError):
+                    continue
+                except Exception as e:
+                    # a rejected token or an outage is not a sign of missing data
+                    log.warning(f"probe of {country} at {date.date()} failed: {e}")
                     continue
         return plant_countries
 
