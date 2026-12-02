@@ -574,6 +574,9 @@ class EntsogCrawler(ContinuousCrawler):
         year which the file does not contain.
         """
         df = read_archive(path)
+        if df.empty:
+            # no staging table is written for no rows, and nothing is replaced
+            return 0
         dtype = {
             "gasday": Date(),
             "value": Float(53),
