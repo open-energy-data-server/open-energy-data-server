@@ -1,0 +1,24 @@
+# SPDX-FileCopyrightText: OEDS Contributors
+#
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# Downloads again the snapshots whose source changes over time, as the daily
+# run skips a snapshot once it exists. Which ones is set by --crawler-list
+# below only. Started monthly by oeds-refresh@.timer.
+
+[Unit]
+Description=OEDS snapshot refresh (%i)
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=%i
+WorkingDirectory=/home/%i/open-energy-data-server
+# waits for a running oeds-crawl@.service, so both never write the same tables at once
+ExecStart=/usr/bin/flock /home/%i/open-energy-data-server/.oeds.lock /home/%i/open-energy-data-server/.venv/bin/oeds --config /home/%i/open-energy-data-server/config.yml --crawler-list mastr ladesaeulenregister fernwaerme_preisuebersicht --recreate
+TimeoutStartSec=infinity
+Nice=10
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full

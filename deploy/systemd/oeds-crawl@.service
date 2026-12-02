@@ -18,7 +18,7 @@ After=network-online.target
 Type=oneshot
 User=%i
 WorkingDirectory=/home/%i/open-energy-data-server
-# the lock serializes this run with oeds-mastr@.service
+# the lock serializes this run with oeds-refresh@.service
 ExecStart=/usr/bin/flock /home/%i/open-energy-data-server/.oeds.lock /home/%i/open-energy-data-server/.venv/bin/oeds --config /home/%i/open-energy-data-server/config.yml
 # a first full run takes hours to days
 TimeoutStartSec=infinity
