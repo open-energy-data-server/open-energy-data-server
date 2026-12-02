@@ -173,3 +173,22 @@ def test_pln_prices_are_converted_with_the_ecb_rate(monkeypatch):
         gas = pd.read_sql("SELECT * FROM gas_price", conn)
     # 150.13 PLN/MWh at 4.3708 PLN per EUR
     assert gas["price_eur_per_mwh"].tolist() == [pytest.approx(150.13 / 4.3708)]
+
+
+def test_ecb_without_rates_fails_instead_of_storing_gaps(monkeypatch):
+    crawler = _crawler()
+    gas_rows = [{"date": "2024-01-02T00:00:00Z", "price": 150.13}]
+
+    def get(url, **k):
+        if url == instrat_pl.ECB_PLN_EUR_URL:
+            # header only: the window has no rates
+            return Response("TIME_PERIOD,OBS_VALUE\n")
+        return Response(json.dumps(gas_rows if "gas_price" in url else []))
+
+    monkeypatch.setattr(instrat_pl.requests, "get", get)
+    with pytest.raises(ValueError, match="no PLN/EUR rates"):
+        crawler.crawl_from_to(
+            datetime(2024, 1, 2, tzinfo=UTC), datetime(2024, 1, 3, tzinfo=UTC)
+        )
+    with crawler.engine.connect() as conn:
+        assert not conn.dialect.has_table(conn, "gas_price")
