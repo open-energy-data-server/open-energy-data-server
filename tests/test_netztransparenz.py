@@ -18,6 +18,7 @@ from oeds.crawler.netztransparenz import (
     to_utc,
 )
 from sqlalchemy import text
+from sqlalchemy.exc import OperationalError
 
 
 def make_crawler(**credentials):
@@ -551,3 +552,23 @@ def test_other_endpoint_answering_not_found_fails_the_run(monkeypatch):
     crawler.create_hypertable_if_not_exists = lambda: None
     with pytest.raises(RuntimeError, match="spotmarktpreise"):
         crawler.crawl_temporal()
+
+
+def test_find_latest_returns_the_default_only_for_a_missing_table(monkeypatch):
+    crawler = make_crawler()
+    assert crawler.find_latest("not_crawled_yet", "von", "first") == "first"
+
+    crawler._store("hochrechnung_wind", utc_frame("2024-01-01", 2))
+
+    with crawler.engine.connect() as conn:
+        connection_class = type(conn)
+    execute = connection_class.execute
+
+    def broken(self, statement, *args, **kwargs):
+        if "max(" in str(statement):
+            raise OperationalError(str(statement), {}, Exception("connection lost"))
+        return execute(self, statement, *args, **kwargs)
+
+    monkeypatch.setattr(connection_class, "execute", broken)
+    with pytest.raises(OperationalError):
+        crawler.find_latest("hochrechnung_wind", "von", "first")
