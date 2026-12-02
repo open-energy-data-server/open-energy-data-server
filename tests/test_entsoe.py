@@ -216,3 +216,22 @@ def test_area_with_plant_data_only_in_an_older_year_is_crawled(tmp_path):
     crawler = make_crawler(tmp_path)
     crawler.client = Client()
     assert crawler.countries_with_plant_data(["DE_50HZ", "FR"]) == ["DE_50HZ"]
+
+
+def test_rejected_probe_does_not_hide_an_area_with_data_in_another_year(
+    tmp_path, caplog
+):
+    class Client:
+        def query_generation_per_plant(self, country, start, end):
+            if start.year == pd.Timestamp.now().year:
+                # a rejected token is an error, not a sign of missing data
+                response = type("R", (), {"status_code": 403})()
+                raise requests.exceptions.HTTPError("403 Forbidden", response=response)
+            if country == "DE_50HZ" and start.year == 2024:
+                return pd.DataFrame()
+            raise NoMatchingDataError("no data")
+
+    crawler = make_crawler(tmp_path)
+    crawler.client = Client()
+    assert crawler.countries_with_plant_data(["DE_50HZ"]) == ["DE_50HZ"]
+    assert "DE_50HZ" in caplog.text and "403" in caplog.text
