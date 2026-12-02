@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 #
 # Downloads the Marktstammdatenregister snapshot again. The daily run skips
-# it once it exists. Started monthly by oeds-mastr@.timer.
+# it once it exists. Started monthly by oeds-refresh@.timer.
 
 [Unit]
 Description=OEDS MaStR snapshot refresh (%i)

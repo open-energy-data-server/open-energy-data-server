@@ -59,7 +59,7 @@ with its `.venv` and `config.yml`. As that user:
 ```bash
 sudo cp deploy/systemd/oeds-* /etc/systemd/system/
 sudo systemctl daemon-reload
-sudo systemctl enable --now oeds-crawl@$USER.timer oeds-mastr@$USER.timer
+sudo systemctl enable --now oeds-crawl@$USER.timer oeds-refresh@$USER.timer
 journalctl -u oeds-crawl@$USER   # logs
 ```
 
