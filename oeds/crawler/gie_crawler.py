@@ -34,6 +34,7 @@ from oeds.base_crawler import (
     ContinuousCrawler,
     CrawlerConfig,
     as_utc,
+    is_missing_credential,
     load_config,
 )
 
@@ -92,6 +93,11 @@ async def fetch_with_retry(client: GieRawClient, api_type, date, retries: int = 
                     log.error(f"{api_type.name} {date} has no data")
                 return response
             reason = "empty response"
+        except aiohttp.ClientResponseError as e:
+            # a rejected key is rejected again on every attempt
+            if e.status in (401, 403) or attempt == retries - 1:
+                raise
+            reason = e
         except (TimeoutError, aiohttp.ClientError) as e:
             if attempt == retries - 1:
                 raise
@@ -169,11 +175,12 @@ class GieCrawler(ContinuousCrawler):
     # the data of the last gas days is incomplete and gets revised
     OFFSET_FROM_NOW = timedelta(days=2)
     REVISION_WINDOW = timedelta(days=3)
+    REQUIRED_CONFIG = ("gie_api_key",)
 
     def __init__(self, schema_name: str, config: CrawlerConfig):
         super().__init__(schema_name, config)
         self.API_KEY = config["gie_api_key"]
-        if not self.API_KEY or self.API_KEY == "YOUR_GIE_API_KEY":
+        if is_missing_credential(self.API_KEY):
             raise Exception("GIE_API_KEY is not defined")
 
     def get_latest_data(self) -> datetime:

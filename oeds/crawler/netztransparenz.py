@@ -28,6 +28,7 @@ from oeds.base_crawler import (
     CrawlerConfig,
     as_utc,
     ensure_utc,
+    is_missing_credential,
     load_config,
     utcnow,
 )
@@ -66,12 +67,9 @@ def to_utc(value) -> pd.Timestamp:
     return as_utc(value)
 
 
-def is_missing_credential(value) -> bool:
-    return not value or str(value).strip().upper().startswith("YOUR_")
-
-
 class NetztransparenzCrawler(ContinuousCrawler):
     TIMEDELTA = timedelta(days=2)
+    REQUIRED_CONFIG = ("ipnt_client_id", "ipnt_client_secret")
     # table name -> time column
     TIME_COLUMNS = {
         "prognose_solar": "von",

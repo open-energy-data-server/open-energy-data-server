@@ -39,3 +39,29 @@ def test_gie_gas_days_are_dates_and_updates_aware_utc():
     )
     assert df["gasdaystart"].iloc[0] == date(2024, 1, 1)
     assert str(df["updatedat"].dt.tz) == "UTC"
+
+
+def test_gie_rejected_key_is_not_retried(monkeypatch):
+    import asyncio
+
+    import aiohttp
+    from oeds.crawler import gie_crawler
+
+    calls = []
+
+    class RejectingClient:
+        async def fetch(self, api_type, date):
+            calls.append(date)
+            raise aiohttp.ClientResponseError(None, (), status=401)
+
+    async def no_sleep(seconds):
+        pass
+
+    monkeypatch.setattr(gie_crawler.asyncio, "sleep", no_sleep)
+    with pytest.raises(aiohttp.ClientResponseError):
+        asyncio.run(
+            gie_crawler.fetch_with_retry(
+                RejectingClient(), gie_crawler.APIType.AGSI, "2024-01-01"
+            )
+        )
+    assert len(calls) == 1

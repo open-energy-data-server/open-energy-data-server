@@ -53,6 +53,21 @@ def empty_config() -> CrawlerConfig:
     }
 
 
+def is_missing_credential(value) -> bool:
+    """Empty or whitespace-only values and the placeholders of config.example.yml count as missing."""
+    text = "" if value is None else str(value).strip()
+    return not text or text.upper().startswith("YOUR_")
+
+
+def missing_config(crawler_class, config) -> list[str]:
+    """Returns the REQUIRED_CONFIG keys of crawler_class which config lacks."""
+    return [
+        key
+        for key in crawler_class.REQUIRED_CONFIG
+        if is_missing_credential(config.get(key))
+    ]
+
+
 def utcnow() -> datetime:
     """Current time in UTC (timezone aware), independent of the machine timezone."""
     return datetime.now(UTC)
@@ -148,6 +163,10 @@ def copy_insert(table, conn, keys, data_iter):
 
 
 class BaseCrawler:
+    # credentials without which the source refuses requests; main skips the crawler
+    # before it starts if one is missing (each may also be set as upper-case env var)
+    REQUIRED_CONFIG: tuple[str, ...] = ()
+
     def __init__(self, schema_name: str, config: CrawlerConfig):
         if "db_uri" not in config.keys():
             raise ValueError("Please provide a 'db_uri' in the config")

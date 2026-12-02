@@ -170,6 +170,7 @@ class EntsoeCrawler(ContinuousCrawler):
     # ENTSO-E revises recent data and delivers late after short outages,
     # so every run fetches the last days again (replacing them, see write_chunk).
     REVISION_WINDOW = timedelta(days=7)
+    REQUIRED_CONFIG = ("entsoe_api_key",)
 
     def __init__(self, schema_name, config):
         super().__init__(schema_name, config)
@@ -409,7 +410,8 @@ class EntsoeCrawler(ContinuousCrawler):
     def query_with_retries(self, proc, *args, start, end, **kwargs):
         """
         Calls proc and retries on server and connection errors with increasing delay.
-        Raises NoMatchingDataError, InvalidBusinessParameterError and HTTP 400 directly.
+        Raises NoMatchingDataError, InvalidBusinessParameterError and HTTP 400/401/403
+        directly, as a bad request or a rejected token fails again on every attempt.
         """
         for attempt in range(1, MAX_ATTEMPTS + 1):
             try:
@@ -417,7 +419,7 @@ class EntsoeCrawler(ContinuousCrawler):
             except (NoMatchingDataError, InvalidBusinessParameterError):
                 raise
             except HTTPError as e:
-                if e.response is not None and e.response.status_code == 400:
+                if e.response is not None and e.response.status_code in (400, 401, 403):
                     raise
                 error = e
             except Exception as e:

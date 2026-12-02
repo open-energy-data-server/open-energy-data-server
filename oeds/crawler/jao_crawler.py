@@ -240,6 +240,7 @@ class JaoCrawler(ContinuousCrawler):
     TIMEDELTA = timedelta(days=2)
     # auctions are published late, known auctions are skipped so refetching is cheap
     REVISION_WINDOW = timedelta(days=45)
+    REQUIRED_CONFIG = ("jao_api_key",)
 
     def get_latest_data(self) -> datetime:
         query = text("SELECT MAX(date) FROM auctions")

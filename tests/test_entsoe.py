@@ -186,3 +186,20 @@ def test_hourly_plants_get_no_zero_rows_next_to_15_min_plants(tmp_path, monkeypa
     assert hourly["value"].tolist() == [581.0, 581.0]
     assert len(data[data["name"] == "Quarter Unit"]) == 8
     assert set(data.columns) == {"index", "name", "type", "value", "country"}
+
+
+@pytest.mark.parametrize("status", [401, 403])
+def test_rejected_token_is_not_retried(monkeypatch, status):
+    calls = []
+
+    def proc(*args, start, end):
+        calls.append(start)
+        response = requests.Response()
+        response.status_code = status
+        raise requests.HTTPError(response=response)
+
+    monkeypatch.setattr("time.sleep", lambda seconds: None)
+    crawler = object.__new__(EntsoeCrawler)
+    with pytest.raises(requests.HTTPError):
+        crawler.query_with_retries(proc, "DE_LU", start=1, end=2)
+    assert len(calls) == 1
