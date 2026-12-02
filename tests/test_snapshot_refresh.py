@@ -6,7 +6,12 @@ import pandas as pd
 import pytest
 import requests
 from oeds.base_crawler import empty_config
-from oeds.crawler import fernwaerme_preisuebersicht, opec, powerplantmatching
+from oeds.crawler import (
+    eic_mapping,
+    fernwaerme_preisuebersicht,
+    opec,
+    powerplantmatching,
+)
 from sqlalchemy import text
 
 OPEC_XML = """<?xml version="1.0"?>
@@ -92,6 +97,7 @@ def test_fernwaerme_refresh_keeps_table_on_http_error(tmp_path, monkeypatch):
             powerplantmatching.PowerplantmatchingCrawler,
             ["powerplants"],
         ),
+        (eic_mapping, eic_mapping.EicMappingCrawler, ["eic_codes", "eic_locations"]),
     ],
 )
 def test_powerplant_refresh_keeps_tables_on_http_error(
