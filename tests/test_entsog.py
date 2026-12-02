@@ -434,3 +434,19 @@ def test_import_archive_twice_does_not_duplicate(tmp_path):
         ("2018-01-01", "A", 1.0),
         ("2018-01-02", "A", 2.0),
     ]
+
+
+def test_import_archive_skips_an_empty_file(tmp_path):
+    from oeds.base_crawler import empty_config
+    from oeds.crawler.entsog import EntsogCrawler
+
+    config = empty_config()
+    config["db_uri"] = "sqlite://"
+    crawler = EntsogCrawler("test", config)
+
+    stored = _archive_file(tmp_path / "2017.csv", [("2017-12-13", "A", "1.00")])
+    empty = _archive_file(tmp_path / "2018.csv", [])
+    assert crawler.import_archive_file(empty) == 0
+    assert crawler.import_archive_file(stored) == 1
+    assert crawler.import_archive_file(empty) == 0
+    assert _archive_rows(crawler) == [("2017-12-13", "A", 1.0)]
