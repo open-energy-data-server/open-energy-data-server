@@ -13,16 +13,9 @@ from oeds.crawler.entsoe_crawler import (
     EntsoeClient,
     EntsoeCrawler,
     name_unnamed_plants,
-    query_kwargs,
+    net_generation,
     to_utc,
 )
-
-
-def test_generation_is_queried_nett():
-    client = EntsoePandasClient(api_key="test")
-    assert query_kwargs(client.query_generation) == {"nett": True}
-    assert query_kwargs(client.query_generation_forecast) == {"nett": True}
-    assert query_kwargs(client.query_load) == {}
 
 
 def test_to_utc_reads_naive_as_utc_and_converts_aware():
@@ -203,3 +196,71 @@ def test_rejected_token_is_not_retried(monkeypatch, status):
     with pytest.raises(requests.HTTPError):
         crawler.query_with_retries(proc, "DE_LU", start=1, end=2)
     assert len(calls) == 1
+
+
+def test_net_generation_nets_consumption_and_keeps_gaps_as_nan():
+    index = pd.date_range("2024-06-01", periods=3, freq="h", tz="UTC")
+    data = pd.DataFrame(
+        {
+            ("Fossil Hard coal", "Actual Aggregated"): [100.0, 110.0, 120.0],
+            ("Hydro Pumped Storage", "Actual Aggregated"): [50.0, None, None],
+            ("Hydro Pumped Storage", "Actual Consumption"): [20.0, 30.0, 40.0],
+        },
+        index=index,
+    )
+    data.columns = pd.MultiIndex.from_tuples(data.columns)
+    net = net_generation(data)
+    assert net["Fossil Hard coal"].tolist() == [100.0, 110.0, 120.0]
+    pumped = net["Hydro Pumped Storage"]
+    assert pumped.iloc[0] == 30.0
+    # no aggregated value: a gap, not 0 and not minus the consumption
+    assert pumped.iloc[1:].isna().all()
+
+
+def generation_xml(series):
+    """series: (psr type, "agg" or "cons", quantities) starting at 2024-06-01 00:00 UTC"""
+    timeseries = []
+    for psr, kind, quantities in series:
+        points = "".join(
+            f"<Point><position>{i}</position><quantity>{q}</quantity></Point>"
+            for i, q in enumerate(quantities, 1)
+        )
+        zone = "outBiddingZone" if kind == "cons" else "inBiddingZone"
+        timeseries.append(
+            f"""<TimeSeries><mRID>1</mRID><{zone}_Domain.mRID>10YPL-AREA-----S</{zone}_Domain.mRID>
+<quantity_Measure_Unit.name>MAW</quantity_Measure_Unit.name><curveType>A01</curveType>
+<MktPSRType><psrType>{psr}</psrType></MktPSRType>
+<Period><timeInterval><start>2024-06-01T00:00Z</start><end>2024-06-01T03:00Z</end></timeInterval>
+<resolution>PT60M</resolution>{points}</Period></TimeSeries>"""
+        )
+    return "<GL_MarketDocument>" + "".join(timeseries) + "</GL_MarketDocument>"
+
+
+def test_generation_gaps_are_stored_as_null_not_zero(tmp_path, monkeypatch):
+    xml = generation_xml(
+        [
+            ("B05", "agg", [100, 110, 120]),
+            # aggregated only for the first hour, consumption for all three
+            ("B10", "agg", [50]),
+            ("B10", "cons", [20, 30, 40]),
+        ]
+    )
+    monkeypatch.setattr(
+        EntsoeClient,
+        "_base_request",
+        lambda self, params, start, end: type("R", (), {"text": xml})(),
+    )
+    crawler = make_crawler(tmp_path)
+    crawler.client = EntsoeClient(api_key="test")
+    assert crawler.fetch_and_write_entsoe_df_to_db(
+        "PL",
+        crawler.client.query_generation,
+        pd.Timestamp("2024-06-01", tz="UTC"),
+        pd.Timestamp("2024-06-01 03:00", tz="UTC"),
+    )
+    data = pd.read_sql(
+        'select * from query_generation order by "index"', crawler.engine
+    )
+    assert data["fossil_hard_coal"].tolist() == [100.0, 110.0, 120.0]
+    assert data["hydro_pumped_storage"].iloc[0] == 30.0
+    assert data["hydro_pumped_storage"].iloc[1:].isna().all()
