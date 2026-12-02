@@ -157,8 +157,8 @@ def net_generation(data: pd.DataFrame) -> pd.DataFrame:
     into one value, like entsoe-py's nett=True does.
 
     Unlike entsoe-py, a timestamp without aggregated generation stays NaN instead of
-    becoming 0 or minus the consumption: a gap in the source must not be stored as a value.
-    A consumption missing next to a reported generation counts as 0.
+    becoming 0: a gap in the source must not be stored as a value. A consumption missing
+    next to a reported generation counts as 0.
     """
     if not isinstance(data.columns, pd.MultiIndex):
         return data
@@ -166,7 +166,8 @@ def net_generation(data: pd.DataFrame) -> pd.DataFrame:
     for production_type in data.columns.get_level_values(0).unique():
         columns = data[production_type]
         if "Actual Aggregated" not in columns:
-            nett[production_type] = pd.Series(float("nan"), index=data.index)
+            # only consumption is reported: nett is minus the consumption, as in entsoe-py
+            nett[production_type] = -columns["Actual Consumption"]
             continue
         generation = columns["Actual Aggregated"]
         if "Actual Consumption" in columns:
