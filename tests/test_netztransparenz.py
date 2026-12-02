@@ -508,3 +508,46 @@ def test_other_failures_do_not_relogin(monkeypatch):
     with pytest.raises(RuntimeError, match="hochrechnung_solar"):
         crawler.crawl_temporal()
     assert logins == []
+
+
+def test_retired_endpoint_answering_not_found_is_skipped_without_failing(
+    monkeypatch, caplog
+):
+    crawler = make_crawler(ipnt_client_id="id", ipnt_client_secret="secret")
+    logins = []
+    monkeypatch.setattr(crawler, "initialize_token", lambda: logins.append(True))
+    crawler.client = object()
+    monkeypatch.setattr(crawler, "supports", lambda entry: True)
+    crawled = []
+
+    def crawl_endpoint(entry, begin, end):
+        if entry.table.startswith("negative_preise"):
+            raise _http_error(404)
+        crawled.append(entry.table)
+
+    monkeypatch.setattr(crawler, "crawl_endpoint", crawl_endpoint)
+    crawler.forecast_solar = lambda: None
+    crawler.forecast_wind = lambda: None
+    crawler.create_hypertable_if_not_exists = lambda: None
+    with caplog.at_level("WARNING"):
+        crawler.crawl_temporal()
+    assert "skipping negative_preise" in caplog.text
+    assert "spotmarktpreise" in crawled
+    assert logins == []
+
+
+def test_other_endpoint_answering_not_found_fails_the_run(monkeypatch):
+    crawler = make_crawler(ipnt_client_id="id", ipnt_client_secret="secret")
+    crawler.client = object()
+    monkeypatch.setattr(crawler, "supports", lambda entry: True)
+
+    def crawl_endpoint(entry, begin, end):
+        if entry.table == "spotmarktpreise":
+            raise _http_error(404)
+
+    monkeypatch.setattr(crawler, "crawl_endpoint", crawl_endpoint)
+    crawler.forecast_solar = lambda: None
+    crawler.forecast_wind = lambda: None
+    crawler.create_hypertable_if_not_exists = lambda: None
+    with pytest.raises(RuntimeError, match="spotmarktpreise"):
+        crawler.crawl_temporal()
