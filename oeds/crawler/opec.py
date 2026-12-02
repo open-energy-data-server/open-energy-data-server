@@ -46,6 +46,8 @@ headers = {
 }
 
 DOWNLOAD_URL = "https://www.opec.org/basket/basketDayArchives.xml"
+# without a timeout a stalled server holds the crawl lock of the scheduled runs
+REQUEST_TIMEOUT = 60
 
 
 def crawl_opec_data():
@@ -54,7 +56,7 @@ def crawl_opec_data():
     resp = None
     while retries < max_retries:
         scraper = cloudscraper.create_scraper()
-        resp = scraper.get(DOWNLOAD_URL, headers=headers)
+        resp = scraper.get(DOWNLOAD_URL, headers=headers, timeout=REQUEST_TIMEOUT)
 
         if resp.status_code > 200:
             retries += 1
@@ -82,6 +84,10 @@ def crawl_opec_data():
     df["yahoo_usd_per_barrel"] = (
         yahoo_crude_oil["Close"]["CL=F"].reindex(df.index).bfill().ffill()
     )
+    # yfinance returns empty frames instead of raising, which would replace
+    # the stored prices with empty euro columns
+    if df["usd_eur"].isna().all() or df["yahoo_usd_per_barrel"].isna().all():
+        raise RuntimeError("no exchange rate or crude oil price from yahoo finance")
     df["euro_per_barrel"] = df["usd_eur"] * df["usd_per_barrel"]
     # convert euro/barrel to euro/kWh (thermal)
     # 159L, 10kWh/L

@@ -52,6 +52,10 @@ def parse_price_date(values: pd.Series) -> pd.Series:
     return pd.to_datetime(values, format="%d.%m.%Y", errors="coerce").dt.date
 
 
+# without a timeout a stalled server holds the crawl lock of the scheduled runs
+REQUEST_TIMEOUT = 60
+
+
 class FWCrawler(DownloadOnceCrawler):
     def structure_exists(self) -> bool:
         try:
@@ -72,7 +76,8 @@ class FWCrawler(DownloadOnceCrawler):
 
     def download_waerme_preise(self):
         url = "https://waermepreise.info"
-        response = requests.get(url)
+        response = requests.get(url, timeout=REQUEST_TIMEOUT)
+        response.raise_for_status()
         soup = BeautifulSoup(response.content, "html.parser")
 
         table = soup.find("table")
