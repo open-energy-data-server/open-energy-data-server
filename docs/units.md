@@ -1,8 +1,8 @@
 # Column names with different units
 
 Some columns have the same name in several tables, but not the same meaning. A query
-across tables must convert them first. This page lists them all; the crawler docstrings
-and the pages of each source say the same.
+across tables must convert them first. This page lists the known cases; the crawler
+docstrings and the pages of each source say the same.
 
 | Column | Tables | Unit and meaning |
 |---|---|---|
@@ -12,6 +12,7 @@ and the pages of each source say the same.
 | `ghi` | `ecmwf.era5`, `ecmwf.era5_eu`, `ecmwf.era5_land`, `ecmwf.era5_land_eu` | J/m², **energy of the past hour** |
 | `ghi` | `dwd.cosmo_rea6` | W/m², **mean power of the past hour** |
 | `yahoo_usd_per_barrel` | `opec.opec` | USD per barrel of **WTI** (`CL=F`, front month), not Brent and not the OPEC basket |
+| `usd_per_barrel` | `opec.opec` | USD per barrel of the **OPEC basket**, not WTI |
 
 ## Converting
 
