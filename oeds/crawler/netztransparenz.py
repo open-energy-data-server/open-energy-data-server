@@ -469,7 +469,8 @@ class NetztransparenzCrawler(ContinuousCrawler):
     def fetch(self, endpoint: Endpoint, begin: pd.Timestamp, end: pd.Timestamp):
         """Stores the data of endpoint between begin and end."""
         func = getattr(self.client, endpoint.method)
-        # the client interprets naive datetimes as local time, pass aware ones
+        # the client reads naive datetimes as UTC in some methods and as local time
+        # (astimezone) in others, aware ones mean the same everywhere
         args = [begin.to_pydatetime(), end.to_pydatetime()]
         if endpoint.transform:
             args.append(True)
@@ -504,28 +505,28 @@ class NetztransparenzCrawler(ContinuousCrawler):
 
     def find_latest(self, tablename: str, column_name: str, default):
         """The latest time with a value: the API also returns rows without values
-        for times that are not published yet."""
-        try:
-            with self.engine.begin() as conn:
-                columns = sql.inspect(conn).get_columns(tablename)
-                quote = conn.dialect.identifier_preparer.quote
-                values = [
-                    quote(c["name"])
-                    for c in columns
-                    if c["name"] not in (column_name, "bis", "ende")
-                    and isinstance(
-                        c["type"], (sql.Float, sql.Integer, sql.Numeric, sql.Boolean)
-                    )
-                ]
-                query = f"SELECT max({quote(column_name)}) FROM {quote(tablename)}"
-                if values:
-                    query += " WHERE " + " OR ".join(f"{v} IS NOT NULL" for v in values)
-                return conn.execute(sql.text(query)).scalar() or default
-        except Exception:
-            # the resume would restart at first_data and re-download everything:
-            # a failing query must not look like an empty table
-            log.exception(f"could not read the latest time of {tablename}")
-            return default
+        for times that are not published yet.
+
+        Returns default only for a table that does not exist yet. Any other error is
+        raised: the resume would restart at first_data and download years again.
+        """
+        with self.engine.begin() as conn:
+            if not sql.inspect(conn).has_table(tablename):
+                return default
+            columns = sql.inspect(conn).get_columns(tablename)
+            quote = conn.dialect.identifier_preparer.quote
+            values = [
+                quote(c["name"])
+                for c in columns
+                if c["name"] not in (column_name, "bis", "ende")
+                and isinstance(
+                    c["type"], (sql.Float, sql.Integer, sql.Numeric, sql.Boolean)
+                )
+            ]
+            query = f"SELECT max({quote(column_name)}) FROM {quote(tablename)}"
+            if values:
+                query += " WHERE " + " OR ".join(f"{v} IS NOT NULL" for v in values)
+            return conn.execute(sql.text(query)).scalar() or default
 
     def create_hypertable_if_not_exists(self) -> None:
         for tablename, time_column in self.TIME_COLUMNS.items():
