@@ -6,7 +6,7 @@ import pandas as pd
 import pytest
 import requests
 from oeds.base_crawler import empty_config
-from oeds.crawler import fernwaerme_preisuebersicht, opec
+from oeds.crawler import fernwaerme_preisuebersicht, opec, powerplantmatching
 from sqlalchemy import text
 
 OPEC_XML = """<?xml version="1.0"?>
@@ -82,3 +82,29 @@ def test_fernwaerme_refresh_keeps_table_on_http_error(tmp_path, monkeypatch):
     with pytest.raises(requests.HTTPError):
         crawler.crawl_structural(recreate=True)
     assert stored(crawler, "fernwaerme_preisuebersicht") == [("Stadtwerke",)]
+
+
+@pytest.mark.parametrize(
+    "module, crawler_class, tables",
+    [
+        (
+            powerplantmatching,
+            powerplantmatching.PowerplantmatchingCrawler,
+            ["powerplants"],
+        ),
+    ],
+)
+def test_powerplant_refresh_keeps_tables_on_http_error(
+    tmp_path, monkeypatch, module, crawler_class, tables
+):
+    crawler = crawler_class(module.__name__.rsplit(".", 1)[-1], sqlite_config(tmp_path))
+    with crawler.engine.begin() as conn:
+        for table in tables:
+            pd.DataFrame({"eic_code": ["10X-OLD"]}).to_sql(table, conn, index=False)
+    monkeypatch.setattr(
+        requests, "get", lambda *args, **kwargs: Response(status_code=503)
+    )
+    with pytest.raises(requests.HTTPError):
+        crawler.crawl_structural(recreate=True)
+    for table in tables:
+        assert stored(crawler, table) == [("10X-OLD",)]
