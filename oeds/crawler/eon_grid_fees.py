@@ -2,6 +2,17 @@
 #
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
+"""
+Grid fees of the DSO of each German postcode, read from the E.ON business tariff calculator.
+
+Not registered in oeds.crawler.crawlers anymore: since early December 2026 E.ON no longer
+serves GRID_FEES_URI (404 "No route found"), and its tariff calculator only requests
+offers, which hold the energy price of E.ON but no grid fees. A table eon_grid_fees from
+an earlier run stays in place. The crawler can still be started by hand
+(python -m oeds.crawler.eon_grid_fees); it stops at the first postcode if the endpoint is
+still gone.
+"""
+
 import logging
 import time
 
@@ -36,6 +47,10 @@ REQUEST_TIMEOUT = 30
 STAGING_TABLE = "eon_grid_fees_staging"
 FLUSH_SIZE = 100
 MAX_FAILED_SHARE = 0.1
+
+
+class EndpointGoneError(RuntimeError):
+    """E.ON does not serve the requested API route anymore, for any postcode."""
 
 
 def get_contract_data(address: dict):
@@ -92,6 +107,9 @@ def get_grid_data(address: dict):
     }
 
     grid_response = requests.get(GRID_FEES_URI, params=params, timeout=REQUEST_TIMEOUT)
+    # a missing route fails every postcode alike, unlike a 404 for one address
+    if grid_response.status_code == 404 and "No route found" in grid_response.text:
+        raise EndpointGoneError(f"{GRID_FEES_URI} is not served anymore")
     assert grid_response.status_code == 200, (
         f"{grid_response.status_code}: {grid_response.text}"
     )
@@ -134,6 +152,9 @@ class EonGridFeeCrawler(DownloadOnceCrawler):
             for code, row in plzs.iterrows():
                 try:
                     result = self.get_plz_fees(geolocator, code)
+                except EndpointGoneError:
+                    # the existing table is kept, the staging table is dropped on the next run
+                    raise
                 except Exception:
                     log.exception(f"error in grid fees eon for {code}")
                     result = None
