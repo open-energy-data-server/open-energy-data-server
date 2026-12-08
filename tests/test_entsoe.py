@@ -235,3 +235,33 @@ def test_rejected_probe_does_not_hide_an_area_with_data_in_another_year(
     crawler.client = Client()
     assert crawler.countries_with_plant_data(["DE_50HZ"]) == ["DE_50HZ"]
     assert "DE_50HZ" in caplog.text and "403" in caplog.text
+
+
+def test_missing_data_is_not_logged_as_error_but_a_failure_is(monkeypatch, caplog):
+    def query_day_ahead_prices(country, start, end):
+        if country == "IT_BRNN":
+            raise NoMatchingDataError("no data")
+        raise ValueError("broken response")
+
+    monkeypatch.setattr("time.sleep", lambda seconds: None)
+    crawler = object.__new__(EntsoeCrawler)
+    start, end = (
+        pd.Timestamp("2026-01-01", tz="UTC"),
+        pd.Timestamp("2026-01-02", tz="UTC"),
+    )
+    with caplog.at_level("INFO", logger="entsoe"):
+        assert crawler.fetch_and_write_entsoe_df_to_db(
+            "IT_BRNN", query_day_ahead_prices, start, end
+        )
+        assert not crawler.fetch_and_write_entsoe_df_to_db(
+            "DE_LU", query_day_ahead_prices, start, end
+        )
+    errors = [r.getMessage() for r in caplog.records if r.levelname == "ERROR"]
+    assert len(errors) == 1 and errors[0].startswith("error downloading")
+    assert "DE_LU" in errors[0]
+    assert any(
+        r.levelname == "INFO"
+        and "no data found" in r.getMessage()
+        and "IT_BRNN" in r.getMessage()
+        for r in caplog.records
+    )

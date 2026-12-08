@@ -469,7 +469,7 @@ class EntsoeCrawler(ContinuousCrawler):
             data["country"] = country
             self.write_chunk(data, proc.__name__, country, start, end)
         except (NoMatchingDataError, InvalidBusinessParameterError):
-            log.error(f"no data found for {proc.__name__}, {country}, {start}, {end}")
+            log.info(f"no data found for {proc.__name__}, {country}, {start}, {end}")
         except Exception as e:
             log.error(
                 f"error downloading {proc.__name__}, {country}, {start}, {end}: {e}"
