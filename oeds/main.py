@@ -55,7 +55,12 @@ def cli(args=None):
     )
     parsed_args = parser.parse_args(args)
 
-    logging.basicConfig(level=parsed_args.loglevel)
+    # the logger name shows which crawler (or library) a line comes from;
+    # under systemd (JOURNAL_STREAM is set) journald adds the timestamp itself
+    log_format = "%(levelname)s [%(name)s] %(message)s"
+    if not os.getenv("JOURNAL_STREAM"):
+        log_format = "%(asctime)s " + log_format
+    logging.basicConfig(level=parsed_args.loglevel, format=log_format)
     from oeds.crawler import crawlers
 
     if parsed_args.crawler_list:
