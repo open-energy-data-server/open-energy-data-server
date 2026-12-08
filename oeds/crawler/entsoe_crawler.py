@@ -545,7 +545,7 @@ class EntsoeCrawler(ContinuousCrawler):
                 for i, (s, e) in enumerate(country_chunks)
             }
             for future in tqdm(
-                as_completed(futures), total=len(futures), desc=tablename
+                as_completed(futures), total=len(futures), desc=tablename, disable=None
             ):
                 success[futures[future]] = future.result()
 
@@ -620,7 +620,7 @@ class EntsoeCrawler(ContinuousCrawler):
                 for s, e in time_chunks(start, end, chunk_freq)
             ]
             for future in tqdm(
-                as_completed(futures), total=len(futures), desc=tablename
+                as_completed(futures), total=len(futures), desc=tablename, disable=None
             ):
                 future.result()
         return gaps
@@ -695,7 +695,7 @@ class EntsoeCrawler(ContinuousCrawler):
 
         with ThreadPoolExecutor(max_workers=self.workers) as executor:
             futures = [executor.submit(fetch_pair, col) for col in ranges]
-            for future in tqdm(as_completed(futures), total=len(futures)):
+            for future in tqdm(as_completed(futures), total=len(futures), disable=None):
                 col, s, ok = future.result()
                 if s is not None and not s.empty:
                     batch[col] = s

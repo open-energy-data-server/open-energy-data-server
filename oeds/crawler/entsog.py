@@ -339,7 +339,7 @@ def archive_year(filename: str) -> int | None:
 
 class EntsogCrawler(ContinuousCrawler):
     def pullData(self, names):
-        pbar = tqdm(names)
+        pbar = tqdm(names, disable=None)
         for name in pbar:
             try:
                 pbar.set_description(name)
@@ -485,7 +485,7 @@ class EntsogCrawler(ContinuousCrawler):
                 continue
             delta = timedelta(days=CHUNK_DAYS)
 
-            pbar = tqdm(range(0, days, CHUNK_DAYS))
+            pbar = tqdm(range(0, days, CHUNK_DAYS), disable=None)
             for i in pbar:
                 beg1 = begin + timedelta(days=i)
                 end1 = min(beg1 + delta, end)

@@ -90,7 +90,7 @@ def download_turbine_curve(turbine_id, start=0, stop=25) -> pd.DataFrame:
 def download_all_turbines() -> pd.DataFrame:
     wind_turbines = get_turbines_with_power_curve()
     curves = []
-    for turbine_id in tqdm(wind_turbines):
+    for turbine_id in tqdm(wind_turbines, disable=None):
         curve = download_turbine_curve(turbine_id)
         curves.append(curve)
     df = pd.concat(curves, axis=1)

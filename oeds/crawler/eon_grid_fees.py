@@ -148,7 +148,7 @@ class EonGridFeeCrawler(DownloadOnceCrawler):
             conn.execute(text(f"DROP TABLE IF EXISTS {STAGING_TABLE}"))
 
         # location is only based on nuts3, but we crawl all to get all DSO data
-        for nuts3, plzs in tqdm(plz_nuts.groupby("nuts3")):
+        for nuts3, plzs in tqdm(plz_nuts.groupby("nuts3"), disable=None):
             for code, row in plzs.iterrows():
                 try:
                     result = self.get_plz_fees(geolocator, code)
