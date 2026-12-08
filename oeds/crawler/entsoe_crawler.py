@@ -68,7 +68,9 @@ all_countries = [e.name for e in Area]
 DEFAULT_WORKERS = 8
 # seconds to wait for the server, entsoe-py waits forever by default
 REQUEST_TIMEOUT = 300
-MAX_ATTEMPTS = 5
+# attempts per request in query_with_retries, which is the only retry loop:
+# the client's own retries are switched off, see EntsoeCrawler.__init__
+MAX_ATTEMPTS = 3
 DEFAULT_START = pd.Timestamp("20150101", tz="UTC")
 STATE_TABLE = "crawl_state"
 
@@ -191,10 +193,13 @@ class EntsoeCrawler(ContinuousCrawler):
         self._db_lock = threading.Lock()
         session = requests.Session()
         session.mount("https://", HTTPAdapter(pool_maxsize=self.workers))
+        # retry_count=1: entsoe-py would otherwise retry HTTP 599 and connection
+        # errors itself (sleeping 60 s each), nested inside query_with_retries
         self.client = EntsoeClient(
             api_key=self.config["entsoe_api_key"],
             session=session,
             timeout=REQUEST_TIMEOUT,
+            retry_count=1,
         )
         log.info(f"crawling {len(self.countries)} areas with {self.workers} workers")
 
