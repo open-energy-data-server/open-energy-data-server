@@ -60,8 +60,20 @@ def cli(args=None):
     log_format = "%(levelname)s [%(name)s] %(message)s"
     if not os.getenv("JOURNAL_STREAM"):
         log_format = "%(asctime)s " + log_format
-    logging.basicConfig(level=parsed_args.loglevel, format=log_format)
+    root = logging.getLogger()
+    handlers = root.handlers[:]
     from oeds.crawler import crawlers
+
+    # open_mastr replaces the logging config on import (its own format and a debug
+    # log file in ~/.open-MaStR/logs): restore the handlers from before the import
+    for handler in root.handlers[:]:
+        if handler not in handlers:
+            root.removeHandler(handler)
+            handler.close()
+    for handler in handlers:
+        if handler not in root.handlers:
+            root.addHandler(handler)
+    logging.basicConfig(level=parsed_args.loglevel, format=log_format)
 
     if parsed_args.crawler_list:
         selected_crawlers = []
