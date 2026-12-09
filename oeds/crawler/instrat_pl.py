@@ -12,6 +12,7 @@ For this lots of 1000t CO2eq are sold with a given price in €/t CO2eq.
 
 import io
 import logging
+import time
 from datetime import datetime, timedelta
 
 import pandas as pd
@@ -48,6 +49,20 @@ COAL_HEAT_URL = "https://energy-api.instrat.pl/api/coal/pscmi_2"
 GAS_URL = "https://energy-api.instrat.pl/api/prices/gas_price_rdn_daily"
 TEMPORAL_START = datetime(2012, 1, 3)
 REQUEST_TIMEOUT = 60
+# waits before the retries of a server error, e.g. the ECB API is down for minutes
+RETRY_WAITS = (30, 60, 120)
+
+
+def get(url, **kwargs):
+    """requests.get which retries server errors (HTTP 5xx)."""
+    for wait in (*RETRY_WAITS, None):
+        response = requests.get(url, **kwargs)
+        if response.status_code < 500 or wait is None:
+            return response
+        log.info("%s answered HTTP %s, retry in %ss", url, response.status_code, wait)
+        time.sleep(wait)
+
+
 # ECB reference rate PLN per EUR, published on each business day
 ECB_PLN_EUR_URL = "https://data-api.ecb.europa.eu/service/data/EXR/D.PLN.EUR.SP00.A"
 
@@ -122,9 +137,7 @@ class InstratPlCrawler(ContinuousCrawler):
             log.info(
                 f"Downloading {url} from {params['date_from']} to {params['date_to']}"
             )
-            response = requests.get(
-                url, params=params, headers=headers, timeout=REQUEST_TIMEOUT
-            )
+            response = get(url, params=params, headers=headers, timeout=REQUEST_TIMEOUT)
             response.raise_for_status()
             df = pd.read_json(io.StringIO(response.text))
             if df.empty or "date" not in df.columns:
@@ -141,7 +154,7 @@ class InstratPlCrawler(ContinuousCrawler):
             # carry the last known rate forward
             start = index[0].normalize() - timedelta(days=7)
             stop = index[-1].normalize() + timedelta(days=1)
-            response = requests.get(
+            response = get(
                 ECB_PLN_EUR_URL,
                 params={
                     "startPeriod": start.date().isoformat(),

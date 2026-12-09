@@ -12,8 +12,9 @@ from oeds.crawler import instrat_pl
 
 
 class Response:
-    def __init__(self, text):
+    def __init__(self, text, status_code=200):
         self.text = text
+        self.status_code = status_code
 
     def raise_for_status(self):
         pass
@@ -192,3 +193,20 @@ def test_ecb_without_rates_fails_instead_of_storing_gaps(monkeypatch):
         )
     with crawler.engine.connect() as conn:
         assert not conn.dialect.has_table(conn, "gas_price")
+
+
+def test_server_errors_are_retried(monkeypatch):
+    responses = [Response("", 503), Response("", 502), Response("ok")]
+    waits = []
+    monkeypatch.setattr(instrat_pl.requests, "get", lambda url, **k: responses.pop(0))
+    monkeypatch.setattr(instrat_pl.time, "sleep", waits.append)
+    assert instrat_pl.get("https://example.org").text == "ok"
+    assert waits == [30, 60]
+
+
+def test_persistent_server_error_is_returned_after_the_last_retry(monkeypatch):
+    monkeypatch.setattr(instrat_pl.requests, "get", lambda url, **k: Response("", 503))
+    waits = []
+    monkeypatch.setattr(instrat_pl.time, "sleep", waits.append)
+    assert instrat_pl.get("https://example.org").status_code == 503
+    assert waits == [30, 60, 120]
