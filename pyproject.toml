@@ -45,7 +45,6 @@ dependencies = [
     "cloudscraper >=1.2.71",
     "entsoe-py >=1.0.0",
     "jao-py >=0.6.9",
-    "json5 >=0.9.14",
     "matplotlib >=3.8.0",
     "netztransparenz >=0.3.0",
     # the MaStR export of 2026-10 has list fields, fixed upstream (#820, #832) after 1.0.0

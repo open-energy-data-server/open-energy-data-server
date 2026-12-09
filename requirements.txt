@@ -12,7 +12,6 @@ geoalchemy2
 geopandas
 geopy
 jao-py
-json5
 lxml
 netztransparenz>=0.3.0
 numpy>=2.3
