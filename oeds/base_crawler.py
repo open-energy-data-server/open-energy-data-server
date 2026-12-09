@@ -167,6 +167,12 @@ class BaseCrawler:
     # before it starts if one is missing (each may also be set as upper-case env var)
     REQUIRED_CONFIG: tuple[str, ...] = ()
 
+    @classmethod
+    def missing_setup(cls) -> list[str]:
+        """Credentials kept outside the config (e.g. in the config file of a client
+        library) which are missing; main skips the crawler as for REQUIRED_CONFIG."""
+        return []
+
     def __init__(self, schema_name: str, config: CrawlerConfig):
         if "db_uri" not in config.keys():
             raise ValueError("Please provide a 'db_uri' in the config")

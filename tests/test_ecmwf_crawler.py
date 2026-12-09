@@ -361,3 +361,23 @@ def test_extracted_files_are_removed_when_reading_fails(tmp_path, monkeypatch):
     with pytest.raises(ValueError):
         ecmwf_crawler.open_grib_as_dataframe(archive)
     assert not (tmp_path / "request.dir").exists()
+
+
+@pytest.mark.parametrize("crawler", ["ecmwf", "ecmwf_land"])
+def test_missing_cdsapi_credentials_are_reported(crawler, monkeypatch, tmp_path):
+    import oeds.crawler
+
+    crawler_class = oeds.crawler.crawlers[crawler]
+    monkeypatch.delenv("CDSAPI_URL", raising=False)
+    monkeypatch.delenv("CDSAPI_KEY", raising=False)
+    rc = tmp_path / ".cdsapirc"
+    monkeypatch.setenv("CDSAPI_RC", str(rc))
+    assert crawler_class.missing_setup() == [f"{rc} (or env CDSAPI_URL and CDSAPI_KEY)"]
+
+    rc.write_text("url: https://cds.climate.copernicus.eu/api\nkey: abc\n")
+    assert crawler_class.missing_setup() == []
+
+    rc.unlink()
+    monkeypatch.setenv("CDSAPI_URL", "https://cds.climate.copernicus.eu/api")
+    monkeypatch.setenv("CDSAPI_KEY", "abc")
+    assert crawler_class.missing_setup() == []

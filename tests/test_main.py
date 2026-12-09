@@ -150,3 +150,24 @@ def test_credentials_are_read_from_environment(monkeypatch, caplog, configured, 
     assert main.cli(args) == 0
     assert seen == [used]
     assert used not in caplog.text
+
+
+@pytest.mark.parametrize("explicit", [True, False])
+def test_crawler_with_missing_setup_is_skipped(explicit, monkeypatch, caplog):
+    class NeedsFile(ContinuousCrawler):
+        @classmethod
+        def missing_setup(cls):
+            return ["~/.demorc"]
+
+        def __init__(self, schema_name, config):
+            raise AssertionError("crawler started without credentials")
+
+    monkeypatch.setattr(oeds.crawler, "crawlers", {"demo": NeedsFile})
+    monkeypatch.setattr(main, "load_config", lambda path: {})
+
+    args = ["--db", "sqlite://", "--config", "x.yml"]
+    if explicit:
+        args += ["--crawler-list", "demo"]
+    # explicitly selected: failed, part of a run of all crawlers: skipped
+    assert main.cli(args) == (1 if explicit else 0)
+    assert "skipping crawler demo: missing ~/.demorc" in caplog.text

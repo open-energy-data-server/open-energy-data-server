@@ -24,6 +24,7 @@ Columns written to the grid and NUTS tables
 from __future__ import annotations
 
 import logging
+import os
 import shutil
 import zipfile
 from datetime import UTC, date, datetime, timedelta
@@ -33,6 +34,7 @@ import cdsapi
 import geopandas as gpd
 import numpy as np
 import pandas as pd
+from cdsapi.api import get_url_key_verify
 from shapely.geometry import Point
 from sqlalchemy import create_engine, text
 
@@ -393,6 +395,16 @@ class EcmwfCrawler(ContinuousCrawler):
     # ERA5T and ERA5-Land are published about five days after real time
     OFFSET_FROM_NOW = timedelta(days=6)
     dataset = "era5"
+
+    @classmethod
+    def missing_setup(cls) -> list[str]:
+        try:
+            # the lookup of cdsapi.Client(): env CDSAPI_URL and CDSAPI_KEY or the rc file
+            get_url_key_verify(None, None, None)
+        except Exception:
+            rc = os.environ.get("CDSAPI_RC", "~/.cdsapirc")
+            return [f"{rc} (or env CDSAPI_URL and CDSAPI_KEY)"]
+        return []
 
     def __init__(self, schema_name: str, config: CrawlerConfig):
         # all datasets share one schema, whatever name the crawler is registered with

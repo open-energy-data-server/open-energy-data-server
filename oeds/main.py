@@ -112,12 +112,13 @@ def cli(args=None):
                 config[key] = os.getenv(key.upper())
         # checked before any request is sent; an unconfigured source is only an
         # error if the crawler was selected explicitly
-        missing = missing_config(crawler_class, config)
+        missing = [
+            f"config key {k} (or env {k.upper()})"
+            for k in missing_config(crawler_class, config)
+        ] + crawler_class.missing_setup()
         if missing:
             log.warning(
-                "skipping crawler %s: missing %s",
-                crawler_name,
-                ", ".join(f"config key {k} (or env {k.upper()})" for k in missing),
+                "skipping crawler %s: missing %s", crawler_name, ", ".join(missing)
             )
             (failed if parsed_args.crawler_list else skipped).append(crawler_name)
             continue
