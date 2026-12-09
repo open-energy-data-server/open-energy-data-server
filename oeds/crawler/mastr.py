@@ -4,7 +4,7 @@
 
 import logging
 
-from sqlalchemy import text
+from sqlalchemy import inspect, text
 
 from oeds.base_crawler import (
     DEFAULT_CONFIG_LOCATION,
@@ -15,6 +15,9 @@ from oeds.base_crawler import (
 logging.getLogger("open_mastr.utils.config").setLevel(logging.WARNING)
 
 from open_mastr import Mastr  # noqa
+from open_mastr.utils.sqlalchemy_views import (  # noqa
+    OLD_MASTR_TABLE_TO_OLD_DB_TABLE_NAME,
+)
 
 metadata_info = {
     "schema_name": "mastr",
@@ -35,8 +38,20 @@ class MastrDownloader(DownloadOnceCrawler):
         except Exception:
             return False
 
+    def drop_compatibility_views(self) -> None:
+        """open-MaStR drops its tables before a download, but not the views with the
+        old table names it created on them, so the drop fails; it creates them again."""
+        views = set(inspect(self.engine).get_view_names())
+        quote = self.engine.dialect.identifier_preparer.quote
+        with self.engine.begin() as conn:
+            for view in sorted(
+                views & set(OLD_MASTR_TABLE_TO_OLD_DB_TABLE_NAME.values())
+            ):
+                conn.execute(text(f"DROP VIEW {quote(view)}"))
+
     def crawl_structural(self, recreate: bool = False):
         if not self.structure_exists() or recreate:
+            self.drop_compatibility_views()
             mastr_downloader = Mastr(engine=self.engine)
             mastr_downloader.download()
 
