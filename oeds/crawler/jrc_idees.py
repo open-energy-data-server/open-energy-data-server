@@ -102,6 +102,12 @@ class JrcIdeesCrawler(DownloadOnceCrawler):
                                 df.columns = df.columns.map("_".join).map(
                                     lambda x: x.strip("_")
                                 )
+                            # transposed, every column is of type object, so
+                            # pandas guessed the SQL type per file and a later
+                            # country failed on a float column created by an
+                            # earlier one; text cells like "<=2000" become NaN
+                            df = df.loc[:, df.columns.notna()]
+                            df = df.apply(pd.to_numeric, errors="coerce")
                             splitted = thefile.name.split(".")[0].split("_")
                             zone = splitted[-1]
                             # the middle part is the section - might be more than one word
