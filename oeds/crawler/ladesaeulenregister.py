@@ -52,6 +52,14 @@ def find_csv_url() -> str:
     return sorted(set(urls))[-1]
 
 
+def decode_csv(content: bytes) -> str:
+    """The BNetzA publishes the register alternately as UTF-8 with BOM and as Windows-1252."""
+    try:
+        return content.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        return content.decode("cp1252")
+
+
 class LadesaeulenregisterCrawler(DownloadOnceCrawler):
     def structure_exists(self) -> bool:
         try:
@@ -69,10 +77,9 @@ class LadesaeulenregisterCrawler(DownloadOnceCrawler):
             response = requests.get(url, timeout=300)
             response.raise_for_status()
             df = pd.read_csv(
-                io.BytesIO(response.content),
+                io.StringIO(decode_csv(response.content)),
                 skiprows=10,
                 delimiter=";",
-                encoding="utf-8-sig",
                 index_col=0,
                 decimal=",",
                 low_memory=False,
