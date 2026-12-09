@@ -43,12 +43,23 @@ metadata_info = {
 }
 
 
+POWERCURVES_URL = "https://www.wind-turbine-models.com/powercurves"
+
+
 def get_turbines_with_power_curve():
     # create list of turbines with available powercurves
-    page = requests.get("https://www.wind-turbine-models.com/powercurves")
+    page = requests.get(POWERCURVES_URL, timeout=60)
+    if not page.ok:
+        # cloudflare answers bots with 403 and a challenge page
+        raise RuntimeError(
+            f"Could not load the turbine list (HTTP {page.status_code}), "
+            "the stored table is kept"
+        )
     soup = BeautifulSoup(page.text, "html.parser")
     # pull all text from the div
     name_list = soup.find(class_="chosen-select")
+    if name_list is None:
+        raise RuntimeError(f"no turbine list found on {POWERCURVES_URL}")
 
     wind_turbines_with_curve = []
     for i in name_list.find_all("option"):
