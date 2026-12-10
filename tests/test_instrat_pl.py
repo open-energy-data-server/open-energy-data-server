@@ -44,8 +44,25 @@ def test_eu_ets_resumes_from_stored_datetime(monkeypatch):
     )
     with crawler.engine.connect() as conn:
         result = pd.read_sql("SELECT * FROM eu_ets ORDER BY date", conn)
-    assert len(result) == 4
-    assert result["eur_per_tco2"].tolist() == [70.0, 71.0, 73.0, 73.0]
+    assert len(result) == 3
+    assert result["eur_per_tco2"].tolist() == [70.0, 71.0, 73.0]
+
+
+def test_days_without_auction_are_not_filled(monkeypatch):
+    # no auction on 2024-01-04: the day must not carry the price of 2024-01-05
+    crawler = _crawler()
+    rows = [
+        {"date": "2024-01-03T00:00:00Z", "price": 71.0},
+        {"date": "2024-01-05T00:00:00Z", "price": 73.0},
+    ]
+    _patch_api(monkeypatch, rows, [])
+    crawler.crawl_from_to(
+        datetime(2024, 1, 3, tzinfo=UTC), datetime(2024, 1, 8, tzinfo=UTC)
+    )
+    with crawler.engine.connect() as conn:
+        result = pd.read_sql("SELECT * FROM eu_ets ORDER BY date", conn)
+    assert [d[:10] for d in result["date"]] == ["2024-01-03", "2024-01-05"]
+    assert result["eur_per_tco2"].tolist() == [71.0, 73.0]
 
 
 def _crawler():

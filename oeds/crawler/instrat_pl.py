@@ -176,12 +176,10 @@ class InstratPlCrawler(ContinuousCrawler):
 
         tables = {}
 
-        eu_ets_data, first_day = download_data(EU_ETS_URL, "eu_ets", begin)
+        eu_ets_data, _ = download_data(EU_ETS_URL, "eu_ets", begin)
         if not eu_ets_data.empty:
-            # daily values; days without auction (weekends, holidays) get the
-            # next available price, also directly after the stored data
-            days = pd.date_range(first_day, eu_ets_data.index[-1].normalize())
-            eu_ets_data = eu_ets_data.resample("D").bfill().reindex(days).bfill()
+            # one row per auction day; days without an auction stay absent, so
+            # that no day carries the price of a later auction
             eu_ets_data.index.name = "date"
             eu_ets_data.rename(columns={"price": "eur_per_tco2"}, inplace=True)
             tables["eu_ets"] = eu_ets_data
