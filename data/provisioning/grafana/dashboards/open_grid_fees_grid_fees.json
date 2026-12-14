@@ -1,0 +1,1479 @@
+{
+  "uid": "oeds-open-grid-fees",
+  "title": "Open Grid Fees: grid fees",
+  "description": "Net grid fees of German DSOs from open-grid-fees.",
+  "tags": [
+    "oeds",
+    "open-grid-fees",
+    "grid",
+    "prices"
+  ],
+  "editable": true,
+  "graphTooltip": 1,
+  "schemaVersion": 41,
+  "version": 1,
+  "refresh": "",
+  "time": {
+    "from": "2008-07-01T00:00:00.000Z",
+    "to": "2027-07-01T00:00:00.000Z"
+  },
+  "timepicker": {
+    "hidden": true
+  },
+  "timezone": "browser",
+  "templating": {
+    "list": [
+      {
+        "type": "datasource",
+        "name": "ds",
+        "label": "Data source",
+        "query": "grafana-postgresql-datasource",
+        "hide": 2,
+        "includeAll": false,
+        "multi": false,
+        "options": [],
+        "refresh": 1,
+        "regex": "",
+        "skipUrlSync": false
+      },
+      {
+        "type": "query",
+        "name": "year",
+        "label": "Year",
+        "datasource": {
+          "type": "grafana-postgresql-datasource",
+          "uid": "${ds}"
+        },
+        "query": "select distinct year::text from open_grid_fees.price_sheets where year >= 2009 order by 1 desc",
+        "definition": "select distinct year::text from open_grid_fees.price_sheets where year >= 2009 order by 1 desc",
+        "refresh": 1,
+        "sort": 0,
+        "multi": false,
+        "includeAll": false,
+        "current": {
+          "text": "2026",
+          "value": "2026"
+        }
+      },
+      {
+        "type": "custom",
+        "name": "kwh",
+        "label": "Household consumption",
+        "description": "",
+        "query": "1.500 kWh : 1500,2.500 kWh : 2500,3.500 kWh : 3500,4.500 kWh : 4500,6.000 kWh : 6000,10.000 kWh : 10000",
+        "current": {
+          "text": "3.500 kWh",
+          "value": "3500"
+        },
+        "options": [
+          {
+            "text": "1.500 kWh",
+            "value": "1500",
+            "selected": false
+          },
+          {
+            "text": "2.500 kWh",
+            "value": "2500",
+            "selected": false
+          },
+          {
+            "text": "3.500 kWh",
+            "value": "3500",
+            "selected": true
+          },
+          {
+            "text": "4.500 kWh",
+            "value": "4500",
+            "selected": false
+          },
+          {
+            "text": "6.000 kWh",
+            "value": "6000",
+            "selected": false
+          },
+          {
+            "text": "10.000 kWh",
+            "value": "10000",
+            "selected": false
+          }
+        ],
+        "multi": false,
+        "includeAll": false
+      },
+      {
+        "type": "query",
+        "name": "dso",
+        "label": "DSOs",
+        "datasource": {
+          "type": "grafana-postgresql-datasource",
+          "uid": "${ds}"
+        },
+        "query": "select distinct operator_name from open_grid_fees.households order by 1",
+        "definition": "select distinct operator_name from open_grid_fees.households order by 1",
+        "refresh": 1,
+        "multi": true,
+        "includeAll": false,
+        "current": {
+          "text": [
+            "Netze BW GmbH",
+            "Stromnetz Berlin GmbH",
+            "WEMAG Netz GmbH",
+            "N-ERGIE Netz GmbH"
+          ],
+          "value": [
+            "Netze BW GmbH",
+            "Stromnetz Berlin GmbH",
+            "WEMAG Netz GmbH",
+            "N-ERGIE Netz GmbH"
+          ]
+        }
+      },
+      {
+        "type": "query",
+        "name": "level",
+        "label": "Voltage level",
+        "datasource": {
+          "type": "grafana-postgresql-datasource",
+          "uid": "${ds}"
+        },
+        "query": "select voltage_level_name as __text, voltage_level::text as __value from (select distinct voltage_level, voltage_level_name from open_grid_fees.rlm) l order by voltage_level",
+        "definition": "voltage levels",
+        "refresh": 1,
+        "multi": false,
+        "includeAll": false,
+        "current": {
+          "text": "MS",
+          "value": "5"
+        }
+      },
+      {
+        "type": "custom",
+        "name": "hours",
+        "label": "Utilisation time",
+        "description": "Annual utilisation time: consumption divided by the peak power.",
+        "query": "1.000 h : 1000,2.000 h : 2000,3.000 h : 3000,4.000 h : 4000,5.000 h : 5000,6.000 h : 6000,7.000 h : 7000",
+        "current": {
+          "text": "4.000 h",
+          "value": "4000"
+        },
+        "options": [
+          {
+            "text": "1.000 h",
+            "value": "1000",
+            "selected": false
+          },
+          {
+            "text": "2.000 h",
+            "value": "2000",
+            "selected": false
+          },
+          {
+            "text": "3.000 h",
+            "value": "3000",
+            "selected": false
+          },
+          {
+            "text": "4.000 h",
+            "value": "4000",
+            "selected": true
+          },
+          {
+            "text": "5.000 h",
+            "value": "5000",
+            "selected": false
+          },
+          {
+            "text": "6.000 h",
+            "value": "6000",
+            "selected": false
+          },
+          {
+            "text": "7.000 h",
+            "value": "7000",
+            "selected": false
+          }
+        ],
+        "multi": false,
+        "includeAll": false
+      }
+    ]
+  },
+  "annotations": {
+    "list": []
+  },
+  "links": [
+    {
+      "title": "Dashboards",
+      "type": "dashboards",
+      "tags": [
+        "open-grid-fees"
+      ],
+      "asDropdown": false,
+      "includeVars": false,
+      "keepTime": false
+    },
+    {
+      "title": "open-grid-fees on GitHub",
+      "type": "link",
+      "icon": "external link",
+      "url": "https://github.com/open-energy-data-server/open-grid-fees",
+      "targetBlank": true
+    }
+  ],
+  "panels": [
+    {
+      "id": 1,
+      "type": "row",
+      "title": "Households and small businesses (SLP): $kwh a year, $year",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "DSOs with prices",
+      "description": "",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${ds}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 1,
+        "w": 4,
+        "h": 4
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "showPercentChange": false,
+        "wideLayout": true
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${ds}"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "select count(*) as \"DSOs\" from open_grid_fees.households where year = $year and energy_price is not null",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Median grid fee",
+      "description": "Net grid fee a year: base price plus energy price times the consumption. Without metering, concession fee, surcharges and VAT.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${ds}"
+      },
+      "gridPos": {
+        "x": 4,
+        "y": 1,
+        "w": 5,
+        "h": 4
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currencyEUR",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "purple"
+          },
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "showPercentChange": false,
+        "wideLayout": true
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${ds}"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "select percentile_cont(0.5) within group (order by (h.base_price + ${kwh} * h.energy_price / 100)) as \"median\" from open_grid_fees.households h where year = $year",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Cheapest 10 %",
+      "description": "",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${ds}"
+      },
+      "gridPos": {
+        "x": 9,
+        "y": 1,
+        "w": 5,
+        "h": 4
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currencyEUR",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "green"
+          },
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "showPercentChange": false,
+        "wideLayout": true
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${ds}"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "select percentile_cont(0.1) within group (order by (h.base_price + ${kwh} * h.energy_price / 100)) as \"10th percentile\" from open_grid_fees.households h where year = $year",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "type": "stat",
+      "title": "Most expensive 10 %",
+      "description": "",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${ds}"
+      },
+      "gridPos": {
+        "x": 14,
+        "y": 1,
+        "w": 5,
+        "h": 4
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currencyEUR",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "red"
+          },
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "showPercentChange": false,
+        "wideLayout": true
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${ds}"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "select percentile_cont(0.9) within group (order by (h.base_price + ${kwh} * h.energy_price / 100)) as \"90th percentile\" from open_grid_fees.households h where year = $year",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "type": "stat",
+      "title": "Postcodes covered",
+      "description": "Share of the postcodes whose main DSO (the one with most solar units) has household prices in the dataset.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${ds}"
+      },
+      "gridPos": {
+        "x": 19,
+        "y": 1,
+        "w": 5,
+        "h": 4
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "text"
+          },
+          "decimals": 1
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "showPercentChange": false,
+        "wideLayout": true
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${ds}"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "select avg((h.operator_mastr_number is not null)::int) as \"share\" from open_grid_fees.postcodes p left join open_grid_fees.households h on h.operator_mastr_number = p.main_operator and h.year = $year",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "type": "geomap",
+      "title": "Grid fee of a household by district",
+      "description": "Each point is a NUTS 3 region (district), coloured by the median net grid fee a year over its postcodes with prices, each postcode with the fee of its main DSO.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${ds}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 5,
+        "w": 12,
+        "h": 17
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currencyEUR",
+          "color": {
+            "mode": "continuous-GrYlRd"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "view": {
+          "id": "coords",
+          "lat": 51.15,
+          "lon": 10.4,
+          "zoom": 5.4,
+          "allLayers": true
+        },
+        "controls": {
+          "showZoom": true,
+          "mouseWheelZoom": true,
+          "showAttribution": true,
+          "showScale": false
+        },
+        "basemap": {
+          "type": "default",
+          "name": "Basemap",
+          "config": {
+            "theme": "light",
+            "showLabels": false
+          }
+        },
+        "layers": [
+          {
+            "type": "markers",
+            "name": "regions",
+            "tooltip": true,
+            "location": {
+              "mode": "coords",
+              "latitude": "lat",
+              "longitude": "lon"
+            },
+            "config": {
+              "showLegend": true,
+              "style": {
+                "opacity": 0.85,
+                "symbol": {
+                  "mode": "fixed",
+                  "fixed": "img/icons/marker/circle.svg"
+                },
+                "size": {
+                  "fixed": 7
+                },
+                "color": {
+                  "field": "grid fee",
+                  "fixed": "blue"
+                }
+              }
+            }
+          }
+        ],
+        "tooltip": {
+          "mode": "details"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${ds}"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "select p.lat, p.lon, p.nuts3 as \"region\", round(percentile_cont(0.5) within group (order by (h.base_price + ${kwh} * h.energy_price / 100))) as \"grid fee\", count(*) as \"postcodes\", string_agg(distinct h.operator_name, ', ') as \"DSOs\" from open_grid_fees.postcodes p join open_grid_fees.households h on h.operator_mastr_number = p.main_operator and h.year = $year group by p.nuts3, p.lat, p.lon",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "type": "histogram",
+      "title": "Distribution over the DSOs",
+      "description": "Number of DSOs per class of the net grid fee a year.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${ds}"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 5,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currencyEUR",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "purple"
+          },
+          "custom": {
+            "fillOpacity": 80,
+            "lineWidth": 1,
+            "axisSoftMin": 0
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "bucketSize": 20,
+        "combine": false,
+        "legend": {
+          "showLegend": false,
+          "displayMode": "list",
+          "placement": "bottom"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${ds}"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "select round((h.base_price + ${kwh} * h.energy_price / 100)) as \"grid fee\" from open_grid_fees.households h where year = $year",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "type": "timeseries",
+      "title": "Grid fee over the years",
+      "description": "Over all DSOs read in a year; the DSOs read differ between the years, see the number of DSOs.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${ds}"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 13,
+        "w": 12,
+        "h": 9
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currencyEUR",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 0,
+            "showPoints": "always",
+            "pointSize": 6,
+            "spanNulls": false,
+            "lineInterpolation": "linear",
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "axisSoftMin": 0
+          },
+          "decimals": 0
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "DSOs"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "short"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              },
+              {
+                "id": "custom.axisPlacement",
+                "value": "right"
+              },
+              {
+                "id": "custom.drawStyle",
+                "value": "bars"
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 20
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#bbbbbb"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "median"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "purple"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "10th percentile"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "90th percentile"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "red"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${ds}"
+          },
+          "editorMode": "code",
+          "format": "time_series",
+          "rawQuery": true,
+          "rawSql": "select make_timestamp(year::int, 1, 1, 0, 0, 0) as time, percentile_cont(0.1) within group (order by (h.base_price + ${kwh} * h.energy_price / 100)) as \"10th percentile\", percentile_cont(0.5) within group (order by (h.base_price + ${kwh} * h.energy_price / 100)) as \"median\", percentile_cont(0.9) within group (order by (h.base_price + ${kwh} * h.energy_price / 100)) as \"90th percentile\", count(*) as \"DSOs\" from open_grid_fees.households h where energy_price is not null group by year order by 1",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 10,
+      "type": "barchart",
+      "title": "Change to the year before",
+      "description": "Change of the net grid fee a year of a household against the year before, for DSOs read in both years.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${ds}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 22,
+        "w": 12,
+        "h": 22
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "fillOpacity": 85,
+            "lineWidth": 0,
+            "axisSoftMin": 0
+          },
+          "decimals": 0
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "change"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "thresholds"
+                }
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "green",
+                      "value": null
+                    },
+                    {
+                      "color": "orange",
+                      "value": 0
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "xField": "DSO",
+        "orientation": "horizontal",
+        "stacking": "none",
+        "showValue": "never",
+        "barWidth": 0.8,
+        "groupWidth": 0.75,
+        "xTickLabelRotation": 0,
+        "xTickLabelSpacing": 0,
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": false
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${ds}"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "select h.operator_name as \"DSO\", 100 * ((h.base_price + ${kwh} * h.energy_price / 100) / ((v.base_price + ${kwh} * v.energy_price / 100)) - 1) as \"change\" from open_grid_fees.households h join open_grid_fees.households v on v.operator_mastr_number = h.operator_mastr_number and v.year = h.year - 1 where h.year = $year order by 2",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 11,
+      "type": "timeseries",
+      "title": "Selected DSOs",
+      "description": "Net grid fee a year of a household. Choose the DSOs above.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${ds}"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 22,
+        "w": 12,
+        "h": 11
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currencyEUR",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 0,
+            "showPoints": "always",
+            "pointSize": 6,
+            "spanNulls": false,
+            "lineInterpolation": "linear",
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "axisSoftMin": 0
+          },
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${ds}"
+          },
+          "editorMode": "code",
+          "format": "time_series",
+          "rawQuery": true,
+          "rawSql": "select make_timestamp(year::int, 1, 1, 0, 0, 0) as time, h.operator_name as metric, (h.base_price + ${kwh} * h.energy_price / 100) as value from open_grid_fees.households h where h.operator_name in ($dso) and h.energy_price is not null order by 1",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 12,
+      "type": "table",
+      "title": "All DSOs",
+      "description": "",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${ds}"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 33,
+        "w": 12,
+        "h": 11
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "filterable": true
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "base price"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "currencyEUR"
+              },
+              {
+                "id": "decimals",
+                "value": 2
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "energy price"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "suffix: ct/kWh"
+              },
+              {
+                "id": "decimals",
+                "value": 2
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "grid fee"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "currencyEUR"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "average price"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "suffix: ct/kWh"
+              },
+              {
+                "id": "decimals",
+                "value": 2
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "change"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percent"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "DSO"
+            },
+            "properties": [
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "price sheet",
+                    "url": "${__data.fields[\"url\"]}",
+                    "targetBlank": true
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "url"
+            },
+            "properties": [
+              {
+                "id": "custom.hidden",
+                "value": true
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false,
+          "reducer": [
+            "sum"
+          ]
+        },
+        "sortBy": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${ds}"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "select h.operator_name as \"DSO\", h.base_price as \"base price\", h.energy_price as \"energy price\", (h.base_price + ${kwh} * h.energy_price / 100) as \"grid fee\", (h.base_price + ${kwh} * h.energy_price / 100) / ${kwh} * 100 as \"average price\", 100 * ((h.base_price + ${kwh} * h.energy_price / 100) / nullif((v.base_price + ${kwh} * v.energy_price / 100), 0) - 1) as \"change\", o.main_zip_codes as \"postcodes\", (select min(url) from open_grid_fees.price_sheets s where s.operator_mastr_number = h.operator_mastr_number and s.year = h.year and s.slp = 1) as url from open_grid_fees.households h left join open_grid_fees.households v on v.operator_mastr_number = h.operator_mastr_number and v.year = h.year - 1 left join open_grid_fees.operators o on o.operator_mastr_number = h.operator_mastr_number where h.year = $year order by 4 desc",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 13,
+      "type": "row",
+      "title": "Consumers with load profile metering (RLM): $level, $hours a year, $year",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 44,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 14,
+      "type": "geomap",
+      "title": "Average price by district",
+      "description": "Each point is a NUTS 3 region (district): the median over its postcodes of the average price per kWh of their main DSO, for the annual utilisation time and the voltage level chosen.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${ds}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 45,
+        "w": 12,
+        "h": 17
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "suffix: ct/kWh",
+          "color": {
+            "mode": "continuous-GrYlRd"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "view": {
+          "id": "coords",
+          "lat": 51.15,
+          "lon": 10.4,
+          "zoom": 5.4,
+          "allLayers": true
+        },
+        "controls": {
+          "showZoom": true,
+          "mouseWheelZoom": true,
+          "showAttribution": true,
+          "showScale": false
+        },
+        "basemap": {
+          "type": "default",
+          "name": "Basemap",
+          "config": {
+            "theme": "light",
+            "showLabels": false
+          }
+        },
+        "layers": [
+          {
+            "type": "markers",
+            "name": "regions",
+            "tooltip": true,
+            "location": {
+              "mode": "coords",
+              "latitude": "lat",
+              "longitude": "lon"
+            },
+            "config": {
+              "showLegend": true,
+              "style": {
+                "opacity": 0.85,
+                "symbol": {
+                  "mode": "fixed",
+                  "fixed": "img/icons/marker/circle.svg"
+                },
+                "size": {
+                  "fixed": 7
+                },
+                "color": {
+                  "field": "average price",
+                  "fixed": "blue"
+                }
+              }
+            }
+          }
+        ],
+        "tooltip": {
+          "mode": "details"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${ds}"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "select p.lat, p.lon, p.nuts3 as \"region\", round(percentile_cont(0.5) within group (order by open_grid_fees.rlm_price(r, ${hours}))::numeric, 2) as \"average price\", count(*) as \"postcodes\", string_agg(distinct r.operator_name, ', ') as \"DSOs\" from open_grid_fees.postcodes p join open_grid_fees.rlm r on r.operator_mastr_number = p.main_operator and r.year = $year and r.voltage_level = ${level} group by p.nuts3, p.lat, p.lon",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 15,
+      "type": "histogram",
+      "title": "Distribution over the DSOs",
+      "description": "Number of DSOs per class of the average price at the voltage level and utilisation time chosen.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${ds}"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 45,
+        "w": 12,
+        "h": 17
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "suffix: ct/kWh",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          },
+          "custom": {
+            "fillOpacity": 80,
+            "lineWidth": 1,
+            "axisSoftMin": 0
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "bucketSize": 0.25,
+        "combine": false,
+        "legend": {
+          "showLegend": false,
+          "displayMode": "list",
+          "placement": "bottom"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${ds}"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "select round(open_grid_fees.rlm_price(r, ${hours}), 2) as \"average price\" from open_grid_fees.rlm r where r.year = $year and r.voltage_level = ${level}",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 16,
+      "type": "timeseries",
+      "title": "Median average price by voltage level",
+      "description": "Median over the DSOs read in a year, for the annual utilisation time chosen.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${ds}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 62,
+        "w": 12,
+        "h": 10
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "suffix: ct/kWh",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 0,
+            "showPoints": "always",
+            "pointSize": 6,
+            "spanNulls": false,
+            "lineInterpolation": "linear",
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "axisSoftMin": 0
+          },
+          "decimals": 2
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${ds}"
+          },
+          "editorMode": "code",
+          "format": "time_series",
+          "rawQuery": true,
+          "rawSql": "select make_timestamp(year::int, 1, 1, 0, 0, 0) as time, r.voltage_level_name as metric, percentile_cont(0.5) within group (order by open_grid_fees.rlm_price(r, ${hours})) as value from open_grid_fees.rlm r group by year, voltage_level, voltage_level_name order by 1, voltage_level",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 17,
+      "type": "table",
+      "title": "Prices at $level",
+      "description": "",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${ds}"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 62,
+        "w": 12,
+        "h": 10
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "filterable": true
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "power price < 2,500 h"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "suffix: €/kW"
+              },
+              {
+                "id": "decimals",
+                "value": 2
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "power price ≥ 2,500 h"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "suffix: €/kW"
+              },
+              {
+                "id": "decimals",
+                "value": 2
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "energy price < 2,500 h"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "suffix: ct/kWh"
+              },
+              {
+                "id": "decimals",
+                "value": 2
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "energy price ≥ 2,500 h"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "suffix: ct/kWh"
+              },
+              {
+                "id": "decimals",
+                "value": 2
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "average price"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "suffix: ct/kWh"
+              },
+              {
+                "id": "decimals",
+                "value": 2
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false,
+          "reducer": [
+            "sum"
+          ]
+        },
+        "sortBy": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${ds}"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "select r.operator_name as \"DSO\", r.power_price_below as \"power price < 2,500 h\", r.energy_price_below as \"energy price < 2,500 h\", r.power_price_from as \"power price ≥ 2,500 h\", r.energy_price_from as \"energy price ≥ 2,500 h\", open_grid_fees.rlm_price(r, ${hours}) as \"average price\" from open_grid_fees.rlm r where r.year = $year and r.voltage_level = ${level} order by 6 desc",
+          "refId": "A"
+        }
+      ]
+    }
+  ]
+}
