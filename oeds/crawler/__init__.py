@@ -29,6 +29,7 @@ from oeds.crawler.nrw_kwp_waermedichte import KwpCrawler
 from oeds.crawler.nuts_mapper import NutsCrawler
 from oeds.crawler.oep import OepCrawler
 from oeds.crawler.opec import OpecDownloader
+from oeds.crawler.open_grid_fees import OpenGridFeesCrawler
 from oeds.crawler.opsd import OpsdCrawler
 from oeds.crawler.powerplantmatching import PowerplantmatchingCrawler
 from oeds.crawler.refit import RefitCrawler
@@ -66,6 +67,7 @@ crawlers: dict[str, type[BaseCrawler]] = {
     "nrw_kwp_waermedichte": KwpCrawler,
     "oep": OepCrawler,
     "opec": OpecDownloader,
+    "open_grid_fees": OpenGridFeesCrawler,
     "opsd": OpsdCrawler,
     "powerplantmatching": PowerplantmatchingCrawler,
     "refit": RefitCrawler,

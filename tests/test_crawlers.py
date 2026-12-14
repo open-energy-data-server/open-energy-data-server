@@ -32,6 +32,7 @@ def test_crawler_registry():
         "refit",
         "windmodel",
         "kelmarsh",
+        "open_grid_fees",
     ]
     for name in expected:
         assert name in crawlers, f"Missing crawler in registry: {name}"
